@@ -34,6 +34,7 @@ import {
   checkAndSyncGuestsFromFirestore,
   FirestoreGuestDoc,
   sanitizeGuestId,
+  subscribeToMetaRevisionChanges,
   upsertGuestInFirestore,
 } from './lib/firebase';
 import { Guest } from './types/guest';
@@ -304,9 +305,18 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (activeTab === 'admin') {
+    if (activeTab !== 'admin') return;
+
+    handleRefreshFromCloud().catch(() => {});
+
+    // Escucha ligera de 1 solo documento (/meta): solo descarga /guests si entra una nueva confirmación
+    const unsubscribe = subscribeToMetaRevisionChanges(() => {
       handleRefreshFromCloud().catch(() => {});
-    }
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, [activeTab]);
 
   const handleConfirmGuest = async (

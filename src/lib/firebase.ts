@@ -6,7 +6,9 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  increment,
   limit,
+  onSnapshot,
   query,
   where,
   writeBatch,
@@ -19,7 +21,7 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export const EVENT_SCOPE_ID = 'fatima-belen-3anos';
-export const APP_BUILD_VERSION = '2026-12-04-v5';
+export const APP_BUILD_VERSION = '1.0.0';
 
 const SYNC_REVISION_KEY = 'fatima_belen_3anos_sync_revision_v1';
 const RELOAD_GUARD_KEY = 'fatima_belen_3anos_reloaded_version';
@@ -125,9 +127,7 @@ export async function checkAndRefreshPageCacheOnce(): Promise<boolean> {
       await Promise.all(cacheNames.map((name) => caches.delete(name)));
     }
 
-    const url = new URL(window.location.href);
-    url.searchParams.set('_v', remoteVersion);
-    window.location.replace(url.toString());
+    window.location.reload();
     return true;
   } catch {
     return false;
@@ -190,31 +190,67 @@ export function toFirestoreGuestPayload(
 
 /**
  * Guarda un invitado y actualiza atómicamente el marcador de revisión `/meta/fatima-belen-3anos`
+ * usando `increment(1)` en el servidor (independiente de la hora/reloj de cada celular)
  * para que los demás dispositivos detecten el cambio en 1 sola lectura.
  */
 export async function upsertGuestInFirestore(
   guest: Guest,
   deleted = false
-): Promise<number> {
+): Promise<void> {
   const payload = toFirestoreGuestPayload(guest, deleted);
-  const nextRevision = Math.max(Date.now(), getLocalSyncRevision() + 1);
   const nowIso = new Date().toISOString();
   const docPath = `guests/${payload.id}`;
 
   try {
     const batch = writeBatch(db);
     batch.set(doc(db, 'guests', payload.id), payload);
-    batch.set(doc(db, 'meta', EVENT_SCOPE_ID), {
-      eventId: EVENT_SCOPE_ID,
-      revision: nextRevision,
-      updatedAt: nowIso,
-    });
+    batch.set(
+      doc(db, 'meta', EVENT_SCOPE_ID),
+      {
+        eventId: EVENT_SCOPE_ID,
+        revision: increment(1),
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
     await batch.commit();
-    setLocalSyncRevision(nextRevision);
-    return nextRevision;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
   }
+}
+
+/**
+ * Escucha únicamente el documento de revisión `/meta/fatima-belen-3anos` (1 solo documento)
+ * mientras el panel de administrador está abierto. Solo dispara una lectura de `/guests`
+ * cuando realmente cambia la revisión en la base de datos.
+ */
+export function subscribeToMetaRevisionChanges(
+  onRevisionChanged: (cloudRevision: number) => void
+): () => void {
+  const metaRef = doc(db, 'meta', EVENT_SCOPE_ID);
+  return onSnapshot(
+    metaRef,
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() as { revision?: number };
+      const cloudRevision =
+        typeof data?.revision === 'number' ? data.revision : 0;
+      if (cloudRevision > 0 && cloudRevision > getLocalSyncRevision()) {
+        onRevisionChanged(cloudRevision);
+      }
+    },
+    (error) => {
+      try {
+        handleFirestoreError(
+          error,
+          OperationType.GET,
+          `meta/${EVENT_SCOPE_ID}`
+        );
+      } catch {
+        // Logged by handleFirestoreError
+      }
+    }
+  );
 }
 
 let inFlightSyncPromise: Promise<ConditionalSyncResult> | null = null;

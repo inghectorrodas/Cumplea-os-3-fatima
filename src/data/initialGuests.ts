@@ -823,20 +823,10 @@ export function buildGuestDirectInviteUrl(
   return `https://wa.me/${e164Phone}?text=${encodeURIComponent(message)}`;
 }
 
-export const PUBLIC_INVITE_SHARE_URL =
-  'https://fatima.wasmer.app/?inv=3anos-v5';
+export const PUBLIC_INVITE_SHARE_URL = 'https://fatima.wasmer.app/';
 
 export function getPublicInviteUrl(): string {
-  if (typeof window === 'undefined') return PUBLIC_INVITE_SHARE_URL;
-  const host = window.location.hostname;
-  if (
-    host.startsWith('ais-dev-') ||
-    host === 'localhost' ||
-    host === '127.0.0.1'
-  ) {
-    return PUBLIC_INVITE_SHARE_URL;
-  }
-  return `${window.location.origin}${window.location.pathname}?inv=3anos-v5`;
+  return PUBLIC_INVITE_SHARE_URL;
 }
 
 export function buildInviteShareText(inviteUrl: string): string {
