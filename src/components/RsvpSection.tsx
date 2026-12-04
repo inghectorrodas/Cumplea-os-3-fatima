@@ -575,7 +575,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                             Nombre actualizado a &ldquo;{name.trim()}&rdquo;
                           </span>
                         ) : (
-                          '¿Aparece incompleto o con apodo? Puedes actualizarlo aquí o regalarnos tu nombre completo.'
+                          '¿Nos ayudas confirmando si tu nombre aparece incompleto o con algún apodo? Puedes actualizarlo directamente o compartirnos tu nombre completo para que podamos corregirlo. ¡Muchas gracias! 😊'
                         )}
                       </p>
                     </div>
