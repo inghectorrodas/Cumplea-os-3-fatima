@@ -30,10 +30,10 @@ import {
   shareInvitationCardWithPoster,
 } from './data/initialGuests';
 import {
-  fetchFirestoreGuestsOnce,
+  checkAndRefreshPageCacheOnce,
+  checkAndSyncGuestsFromFirestore,
   FirestoreGuestDoc,
   sanitizeGuestId,
-  subscribeToFirestoreGuests,
   upsertGuestInFirestore,
 } from './lib/firebase';
 import { Guest } from './types/guest';
@@ -225,7 +225,7 @@ export default function App() {
       : true
   );
 
-  const hasSyncedInitialConfirmedRef = useRef(false);
+  const hasRunInitialSyncRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -235,45 +235,57 @@ export default function App() {
     }
   }, [guests]);
 
-  // Real-time Firebase Firestore synchronization across all guest & admin devices
-  useEffect(() => {
-    const unsubscribe = subscribeToFirestoreGuests((cloudDocs) => {
+  const handleRefreshFromCloud = async (): Promise<{ changed: boolean }> => {
+    try {
+      const reloaded = await checkAndRefreshPageCacheOnce();
+      if (reloaded) return { changed: true };
+
+      const result = await checkAndSyncGuestsFromFirestore();
+      if (!result.changed || !result.docs) {
+        return { changed: false };
+      }
+
       setGuests((prev) => {
-        const merged = mergeCloudDocsIntoGuests(prev, cloudDocs);
-
-        // One-time push of any locally confirmed guests that are not yet in Firestore
-        if (!hasSyncedInitialConfirmedRef.current) {
-          hasSyncedInitialConfirmedRef.current = true;
-          const cloudConfirmedIds = new Set(
-            cloudDocs
-              .filter(
-                (d) =>
-                  !d.deleted &&
-                  (d.status === 'confirmed' || d.status === 'declined')
-              )
-              .map((d) => sanitizeGuestId(d.id))
-          );
-
-          const toPush = merged
-            .filter(
-              (g) =>
-                (g.status === 'confirmed' || g.status === 'declined') &&
-                !cloudConfirmedIds.has(sanitizeGuestId(g.id))
-            )
-            .slice(0, 10);
-
-          for (const g of toPush) {
-            upsertGuestInFirestore(g).catch(() => {});
-          }
+        const merged = mergeCloudDocsIntoGuests(prev, result.docs!);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        } catch {
+          // Ignore storage errors
         }
-
         return merged;
       });
-    });
+      return { changed: true };
+    } catch {
+      return { changed: false };
+    }
+  };
 
-    return () => {
-      unsubscribe();
-    };
+  // Una sola verificación al cargar/actualizar la página (1 lectura de revisión; 0 lecturas a /guests si no hay cambios)
+  useEffect(() => {
+    if (hasRunInitialSyncRef.current) return;
+    hasRunInitialSyncRef.current = true;
+
+    (async () => {
+      const reloaded = await checkAndRefreshPageCacheOnce();
+      if (reloaded) return;
+
+      try {
+        const result = await checkAndSyncGuestsFromFirestore();
+        if (result.changed && result.docs) {
+          setGuests((prev) => {
+            const merged = mergeCloudDocsIntoGuests(prev, result.docs!);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+            } catch {
+              // Ignore
+            }
+            return merged;
+          });
+        }
+      } catch {
+        // Offline or network error: keep local cache
+      }
+    })();
   }, []);
 
   const syncGuestsToServer = async (list: Guest[]) => {
@@ -288,17 +300,6 @@ export default function App() {
       });
     } catch {
       // Ignore network errors on static hosting
-    }
-  };
-
-  const handleRefreshFromCloud = async (): Promise<number> => {
-    try {
-      const cloudDocs = await fetchFirestoreGuestsOnce();
-      setGuests((prev) => mergeCloudDocsIntoGuests(prev, cloudDocs));
-      return cloudDocs.filter((d) => !d.deleted && d.status === 'confirmed')
-        .length;
-    } catch {
-      return 0;
     }
   };
 

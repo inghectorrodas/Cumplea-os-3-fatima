@@ -45,7 +45,7 @@ interface GuestManagerProps {
   onDeleteGuest: (id: string) => void;
   onImportGuests: (guests: Guest[]) => void;
   onResetGuests: () => void;
-  onRefreshCloud?: () => Promise<number>;
+  onRefreshCloud?: () => Promise<{ changed: boolean }>;
 }
 
 export function GuestManager({
@@ -222,9 +222,11 @@ export function GuestManager({
               onClick={async () => {
                 setIsRefreshingCloud(true);
                 try {
-                  await onRefreshCloud();
+                  const res = await onRefreshCloud();
                   setImportBanner(
-                    'Lista actualizada en tiempo real desde la nube.'
+                    res.changed
+                      ? 'Se encontraron cambios en la base de datos y la lista fue actualizada.'
+                      : 'Sin cambios nuevos en la base de datos (datos al día).'
                   );
                 } finally {
                   setIsRefreshingCloud(false);

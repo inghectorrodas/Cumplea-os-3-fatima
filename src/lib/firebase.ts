@@ -7,10 +7,9 @@ import {
   getDocs,
   getFirestore,
   limit,
-  onSnapshot,
   query,
-  setDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { Guest } from '../types/guest';
@@ -20,6 +19,10 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export const EVENT_SCOPE_ID = 'fatima-belen-3anos';
+export const APP_BUILD_VERSION = '2026-12-04-v5';
+
+const SYNC_REVISION_KEY = 'fatima_belen_3anos_sync_revision_v1';
+const RELOAD_GUARD_KEY = 'fatima_belen_3anos_reloaded_version';
 
 export enum OperationType {
   CREATE = 'create',
@@ -73,20 +76,63 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
+export function getLocalSyncRevision(): number {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes('the client is offline')
-    ) {
-      console.error('Please check your Firebase configuration.');
-    }
+    const raw = localStorage.getItem(SYNC_REVISION_KEY);
+    if (!raw) return 0;
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
   }
 }
 
-testConnection();
+export function setLocalSyncRevision(revision: number): void {
+  try {
+    if (Number.isFinite(revision) && revision > 0) {
+      localStorage.setItem(SYNC_REVISION_KEY, String(Math.floor(revision)));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Comprueba una sola vez al recargar si existe una versión más nueva de la página
+ * publicada en el servidor (evita caché antigua de 24h sin entrar en bucles).
+ */
+export async function checkAndRefreshPageCacheOnce(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    const res = await fetch(`/version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { version?: string };
+    const remoteVersion = data?.version?.trim();
+    if (!remoteVersion || remoteVersion === APP_BUILD_VERSION) {
+      return false;
+    }
+
+    const alreadyReloadedFor = sessionStorage.getItem(RELOAD_GUARD_KEY);
+    if (alreadyReloadedFor === remoteVersion) {
+      return false;
+    }
+    sessionStorage.setItem(RELOAD_GUARD_KEY, remoteVersion);
+
+    if ('caches' in window) {
+      const cacheNames = await caches.keys();
+      await Promise.all(cacheNames.map((name) => caches.delete(name)));
+    }
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('_v', remoteVersion);
+    window.location.replace(url.toString());
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function sanitizeGuestId(rawId: string): string {
   const cleaned = rawId.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128);
@@ -96,6 +142,12 @@ export function sanitizeGuestId(rawId: string): string {
 export interface FirestoreGuestDoc extends Guest {
   eventId: string;
   deleted?: boolean;
+}
+
+export interface ConditionalSyncResult {
+  changed: boolean;
+  revision: number;
+  docs: FirestoreGuestDoc[] | null;
 }
 
 export function toFirestoreGuestPayload(
@@ -136,52 +188,93 @@ export function toFirestoreGuestPayload(
   return payload;
 }
 
+/**
+ * Guarda un invitado y actualiza atómicamente el marcador de revisión `/meta/fatima-belen-3anos`
+ * para que los demás dispositivos detecten el cambio en 1 sola lectura.
+ */
 export async function upsertGuestInFirestore(
   guest: Guest,
   deleted = false
-): Promise<void> {
+): Promise<number> {
   const payload = toFirestoreGuestPayload(guest, deleted);
+  const nextRevision = Math.max(Date.now(), getLocalSyncRevision() + 1);
+  const nowIso = new Date().toISOString();
   const docPath = `guests/${payload.id}`;
+
   try {
-    await setDoc(doc(db, 'guests', payload.id), payload);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'guests', payload.id), payload);
+    batch.set(doc(db, 'meta', EVENT_SCOPE_ID), {
+      eventId: EVENT_SCOPE_ID,
+      revision: nextRevision,
+      updatedAt: nowIso,
+    });
+    await batch.commit();
+    setLocalSyncRevision(nextRevision);
+    return nextRevision;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
   }
 }
 
-export async function fetchFirestoreGuestsOnce(): Promise<FirestoreGuestDoc[]> {
-  const q = query(
-    collection(db, 'guests'),
-    where('eventId', '==', EVENT_SCOPE_ID),
-    limit(300)
-  );
-  try {
-    const snapshot = await getDocs(q);
-    const docs: FirestoreGuestDoc[] = [];
-    snapshot.forEach((docSnap) => {
-      const data = docSnap.data() as FirestoreGuestDoc;
-      if (data && data.id) {
-        docs.push(data);
-      }
-    });
-    return docs;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'guests');
+let inFlightSyncPromise: Promise<ConditionalSyncResult> | null = null;
+
+/**
+ * Sincronización inteligente sin lecturas redundantes:
+ * 1. Lee únicamente 1 documento (`/meta/fatima-belen-3anos`) directo del servidor.
+ * 2. Si la revisión en la nube coincide con la guardada en el caché local, NO consulta `/guests`
+ *    ni actualiza la interfaz (0 lecturas adicionales).
+ * 3. Solo si existe un cambio real en la base de datos descarga `/guests` y actualiza el caché local.
+ */
+export async function checkAndSyncGuestsFromFirestore(): Promise<ConditionalSyncResult> {
+  if (inFlightSyncPromise) {
+    return inFlightSyncPromise;
   }
-}
 
-export function subscribeToFirestoreGuests(
-  onUpdate: (cloudDocs: FirestoreGuestDoc[]) => void
-): () => void {
-  const q = query(
-    collection(db, 'guests'),
-    where('eventId', '==', EVENT_SCOPE_ID),
-    limit(300)
-  );
+  inFlightSyncPromise = (async (): Promise<ConditionalSyncResult> => {
+    const localRevision = getLocalSyncRevision();
+    const metaRef = doc(db, 'meta', EVENT_SCOPE_ID);
 
-  return onSnapshot(
-    q,
-    (snapshot) => {
+    let cloudRevision = 0;
+    try {
+      const metaSnap = await getDocFromServer(metaRef);
+      if (metaSnap.exists()) {
+        const metaData = metaSnap.data() as { revision?: number };
+        cloudRevision =
+          typeof metaData?.revision === 'number' ? metaData.revision : 0;
+      }
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes('the client is offline')
+      ) {
+        console.error('Please check your Firebase configuration.');
+        return { changed: false, revision: localRevision, docs: null };
+      }
+      handleFirestoreError(
+        error,
+        OperationType.GET,
+        `meta/${EVENT_SCOPE_ID}`
+      );
+    }
+
+    // Sin cambios nuevos en la base de datos -> evitar lecturas redundantes en /guests
+    if (cloudRevision === 0 && localRevision > 0) {
+      return { changed: false, revision: localRevision, docs: null };
+    }
+    if (cloudRevision > 0 && cloudRevision <= localRevision) {
+      return { changed: false, revision: localRevision, docs: null };
+    }
+
+    // Si es la primera vez que se abre sin meta todavía, o hay una revisión más reciente -> leer /guests
+    const guestsQuery = query(
+      collection(db, 'guests'),
+      where('eventId', '==', EVENT_SCOPE_ID),
+      limit(300)
+    );
+
+    try {
+      const snapshot = await getDocs(guestsQuery);
       const docs: FirestoreGuestDoc[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as FirestoreGuestDoc;
@@ -189,14 +282,22 @@ export function subscribeToFirestoreGuests(
           docs.push(data);
         }
       });
-      onUpdate(docs);
-    },
-    (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, 'guests');
-      } catch {
-        // Logged by handleFirestoreError
-      }
+
+      const resolvedRevision =
+        cloudRevision > 0 ? cloudRevision : Math.max(1, localRevision);
+      setLocalSyncRevision(resolvedRevision);
+
+      return {
+        changed: docs.length > 0 || cloudRevision > localRevision,
+        revision: resolvedRevision,
+        docs,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'guests');
     }
-  );
+  })().finally(() => {
+    inFlightSyncPromise = null;
+  });
+
+  return inFlightSyncPromise;
 }

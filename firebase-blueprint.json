@@ -96,6 +96,31 @@
         "unspecifiedKids",
         "status"
       ]
+    },
+    "SyncMeta": {
+      "title": "SyncMeta",
+      "description": "Lightweight revision marker document used to detect database changes with a single read and avoid redundant collection queries.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "description": "Fixed event identifier",
+          "enum": ["fatima-belen-3anos"],
+          "minLength": 18,
+          "maxLength": 18
+        },
+        "revision": {
+          "type": "integer",
+          "description": "Monotonically increasing integer revision updated atomically whenever any guest changes"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of the last database change",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": ["eventId", "revision", "updatedAt"]
     }
   },
   "firestore": {
@@ -103,7 +128,13 @@
       "schema": {
         "$ref": "#/entities/GuestRecord"
       },
-      "description": "Stores real-time guest RSVP confirmations and admin roster updates for Fátima Belén's 3rd birthday."
+      "description": "Stores guest RSVP confirmations and admin roster updates for Fátima Belén's 3rd birthday."
+    },
+    "/meta/{metaId}": {
+      "schema": {
+        "$ref": "#/entities/SyncMeta"
+      },
+      "description": "Single sentinel document holding the latest revision timestamp so clients check for updates in 1 read before querying /guests."
     }
   }
 }

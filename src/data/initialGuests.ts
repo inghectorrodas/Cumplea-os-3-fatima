@@ -824,7 +824,7 @@ export function buildGuestDirectInviteUrl(
 }
 
 export const PUBLIC_INVITE_SHARE_URL =
-  'https://fatima.wasmer.app/?inv=3anos-v4';
+  'https://fatima.wasmer.app/?inv=3anos-v5';
 
 export function getPublicInviteUrl(): string {
   if (typeof window === 'undefined') return PUBLIC_INVITE_SHARE_URL;
@@ -836,7 +836,7 @@ export function getPublicInviteUrl(): string {
   ) {
     return PUBLIC_INVITE_SHARE_URL;
   }
-  return `${window.location.origin}${window.location.pathname}?inv=3anos-v4`;
+  return `${window.location.origin}${window.location.pathname}?inv=3anos-v5`;
 }
 
 export function buildInviteShareText(inviteUrl: string): string {

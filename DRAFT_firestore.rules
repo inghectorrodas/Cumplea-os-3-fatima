@@ -87,8 +87,34 @@ service cloud.firestore {
         (!('deleted' in data) || (data.deleted is bool));
     }
 
+    function isValidSyncMeta(data, metaId) {
+      return metaId == 'fatima-belen-3anos' &&
+        data.keys().hasAll(['eventId', 'revision', 'updatedAt']) &&
+        data.keys().hasOnly(['eventId', 'revision', 'updatedAt']) &&
+        data.eventId is string &&
+        data.eventId.size() == 18 &&
+        data.eventId == 'fatima-belen-3anos' &&
+        data.revision is int &&
+        data.revision >= 1 &&
+        data.updatedAt is string &&
+        data.updatedAt.size() >= 1 &&
+        data.updatedAt.size() <= 64;
+    }
+
     match /test/{testId} {
       allow get: if isValidId(testId);
+    }
+
+    match /meta/{metaId} {
+      allow get: if isValidId(metaId) && metaId == 'fatima-belen-3anos';
+      allow create: if isValidId(metaId) && isValidSyncMeta(incoming(), metaId);
+      allow update: if (
+        isValidId(metaId) &&
+        isValidSyncMeta(incoming(), metaId) &&
+        incoming().eventId == existing().eventId &&
+        incoming().revision >= existing().revision &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['revision', 'updatedAt'])
+      );
     }
 
     match /guests/{guestId} {
