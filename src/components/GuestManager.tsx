@@ -454,8 +454,8 @@ export function GuestManager({
 
         {/* Filter & Search Toolbar */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-3 lg:w-auto">
+            <div className="relative w-full sm:w-64">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#766489]"
                 aria-hidden="true"
@@ -465,11 +465,11 @@ export function GuestManager({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filtrar nombre o teléfono..."
-                className="min-h-[40px] w-64 rounded-xl border border-[#DFD2EC] bg-[#FAF7FC] py-2 pl-9 pr-3 text-sm text-[#2B1B38] placeholder:text-[#8A789D] focus:border-[#7B4F93] focus:bg-white focus:outline-none"
+                className="min-h-[40px] w-full rounded-xl border border-[#DFD2EC] bg-[#FAF7FC] py-2 pl-9 pr-3 text-sm text-[#2B1B38] placeholder:text-[#8A789D] focus:border-[#7B4F93] focus:bg-white focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-1 rounded-xl bg-[#F2EAF8] p-1">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#F2EAF8] p-1">
               {(
                 [
                   ['all', `Todos (${guests.length})`],

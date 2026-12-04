@@ -7,11 +7,13 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     background-color: #6B3F85;
     color: #2B1B38;
+    overflow-x: clip;
   }
 
   @media (prefers-reduced-motion: reduce) {

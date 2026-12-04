@@ -339,20 +339,20 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
         alt=""
         aria-hidden="true"
         referrerPolicy="no-referrer"
-        className="pointer-events-none hidden lg:block absolute right-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+        className="pointer-events-none hidden xl:block absolute right-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
       />
       <img
         src={PARTY_DECORATIONS.balloonRose}
         alt=""
         aria-hidden="true"
         referrerPolicy="no-referrer"
-        className="pointer-events-none hidden lg:block absolute left-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+        className="pointer-events-none hidden xl:block absolute left-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
       />
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left column: Pastel instructions on rich plum backdrop */}
-          <div className="text-center text-white lg:col-span-5">
+          <div className="mx-auto w-full max-w-2xl text-center text-white lg:col-span-5 lg:max-w-none">
             <p className="text-xs font-semibold tracking-wide text-[#FCE878]">
               Confirmación de asistencia
             </p>
@@ -395,8 +395,8 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
           </div>
 
           {/* Right column: Soft pastel-rose/cream interactive RSVP card */}
-          <div className="lg:col-span-7">
-            <div className="relative overflow-hidden rounded-[2rem] border-2 border-[#F49AC1]/70 bg-gradient-to-br from-[#FFF9FD] via-[#FDF4FA] to-[#F4ECFC] p-6 shadow-xl sm:p-8">
+          <div className="mx-auto w-full max-w-2xl lg:col-span-7 lg:max-w-none">
+            <div className="relative overflow-hidden rounded-[2rem] border-2 border-[#F49AC1]/70 bg-gradient-to-br from-[#FFF9FD] via-[#FDF4FA] to-[#F4ECFC] p-5 shadow-xl sm:p-8">
               <img
                 src={PARTY_DECORATIONS.starsBlueOrange}
                 alt=""
@@ -432,7 +432,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                       setQuery(e.target.value);
                       if (savedReceipt) setSavedReceipt(null);
                     }}
-                    placeholder="Ej: +503 7288 1230, 7288-1230, 72881230 o tu nombre..."
+                    placeholder="Ej: +503 7288 1230, 72881230 o tu nombre..."
                     className="min-h-[46px] w-full rounded-xl border border-[#DFC7ED] bg-white py-2.5 pl-10 pr-10 text-center text-sm text-[#2B1B38] placeholder:text-[#8A789D] focus:border-[#D64086] focus:outline-none"
                   />
                   {query.trim().length > 0 && (
@@ -595,7 +595,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="Ej: 7687-4760"
-                          className="min-h-[44px] w-full rounded-xl border border-[#DFC7ED] bg-white py-2 pl-9 pr-3.5 font-mono text-sm text-[#2B1B38] focus:border-[#D64086] focus:outline-none"
+                          className="min-h-[44px] w-full rounded-xl border border-[#DFC7ED] bg-white py-2 px-9 text-center font-mono text-sm text-[#2B1B38] focus:border-[#D64086] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -746,16 +746,16 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                         href={buildWhatsAppUrl(savedReceipt)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#1E8E5A] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#177348] whitespace-nowrap shrink-0"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#1E8E5A] px-4 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#177348] sm:w-auto"
                       >
-                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                        Enviar al WhatsApp {WHATSAPP_DISPLAY}
+                        <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Enviar al WhatsApp {WHATSAPP_DISPLAY}</span>
                       </a>
 
                       <button
                         type="button"
                         onClick={handleCopyMessage}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#DFC7ED] bg-white px-4 py-2.5 text-sm font-medium text-[#4B3261] hover:bg-[#F7F2FB] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#DFC7ED] bg-white px-4 py-2.5 text-sm font-medium text-[#4B3261] hover:bg-[#F7F2FB] sm:w-auto cursor-pointer"
                       >
                         {copiedMessage ? (
                           <>
@@ -773,7 +773,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                       <button
                         type="button"
                         onClick={() => setSavedReceipt(null)}
-                        className="ml-auto text-xs font-semibold text-[#4B3261] underline underline-offset-4 hover:text-[#2B1B38] cursor-pointer"
+                        className="mx-auto text-xs font-semibold text-[#4B3261] underline underline-offset-4 hover:text-[#2B1B38] sm:ml-auto sm:mr-0 cursor-pointer"
                       >
                         Editar conteo
                       </button>

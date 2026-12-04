@@ -283,10 +283,10 @@ export default function App() {
         }`}
       >
         {viewMode === 'invitation' ? (
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-2.5 sm:gap-6 sm:px-6 sm:py-3.5 lg:gap-8 lg:px-8">
             <a
               href="#invitacion"
-              className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+              className="min-w-0 truncate font-display text-base font-bold tracking-tight text-white sm:text-lg"
             >
               Fátima Belén · 3 Años
             </a>
@@ -319,22 +319,24 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToSection('confirmar')}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#D64086] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#BE3173] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#D64086] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#BE3173] whitespace-nowrap shrink-0 sm:min-h-[40px] sm:gap-2 sm:px-4 cursor-pointer"
               >
                 <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                Confirmar Asistencia
+                <span>
+                  Confirmar<span className="hidden min-[380px]:inline"> Asistencia</span>
+                </span>
               </button>
             </div>
           </div>
         ) : (
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
-            <span className="font-display text-lg font-bold tracking-tight text-[#2B1B38] whitespace-nowrap shrink-0">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:gap-6 sm:px-6 sm:py-3.5 lg:gap-8 lg:px-8">
+            <span className="font-display text-base font-bold tracking-tight text-[#2B1B38] sm:text-lg whitespace-nowrap shrink-0">
               Fátima Belén · Administrador
             </span>
 
             <nav
               aria-label="Navegación de administrador"
-              className="flex items-center gap-6 text-sm font-medium text-[#524063]"
+              className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#524063] sm:gap-6 sm:text-sm"
             >
               <button
                 type="button"
@@ -356,7 +358,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCopyGuestLink}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#7B4F93] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#663E7C] whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-[#7B4F93] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#663E7C] whitespace-nowrap shrink-0 sm:min-h-[40px] sm:px-4 cursor-pointer"
               >
                 {copiedInviteLink ? (
                   <>
@@ -416,19 +418,19 @@ export default function App() {
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
-              className="pointer-events-none hidden lg:block absolute left-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+              className="pointer-events-none hidden xl:block absolute left-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
             />
             <img
               src={PARTY_DECORATIONS.balloonYellow}
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
-              className="pointer-events-none hidden lg:block absolute right-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+              className="pointer-events-none hidden xl:block absolute right-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
             />
 
             <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-                <div className="text-center lg:col-span-7">
+                <div className="mx-auto w-full max-w-2xl text-center lg:col-span-7 lg:max-w-none">
                   <div className="inline-flex items-center justify-center gap-2.5">
                     <img
                       src={PARTY_DECORATIONS.starsBlueOrange}
@@ -508,7 +510,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="lg:col-span-5">
+                <div className="mx-auto w-full max-w-md lg:col-span-5 lg:max-w-none">
                   <div className="overflow-hidden rounded-[2rem] border-2 border-[#FCE878]/75 bg-[#FFF9FD] p-4 text-[#2B1B38] shadow-xl">
                     <button
                       type="button"
@@ -611,7 +613,7 @@ export default function App() {
           onClick={() => setAdminLoginOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl border border-[#E5D9F0] bg-white p-6 shadow-xl"
+            className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-[#E5D9F0] bg-white p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -684,7 +686,7 @@ export default function App() {
           onClick={() => setPosterModalOpen(false)}
         >
           <div
-            className="relative max-h-[90vh] max-w-lg overflow-hidden rounded-3xl border border-white/25 bg-[#7B4F93] p-2 shadow-xl"
+            className="relative flex max-h-[92dvh] max-w-lg items-center justify-center overflow-hidden rounded-3xl border border-white/25 bg-[#7B4F93] p-2 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -699,7 +701,7 @@ export default function App() {
               src={EVENT_INFO.posterUrl}
               alt="Invitación ilustrada de cumpleaños de Fátima Belén"
               referrerPolicy="no-referrer"
-              className="max-h-[84vh] w-auto rounded-2xl object-contain"
+              className="max-h-[85dvh] max-w-full w-auto rounded-2xl object-contain"
             />
           </div>
         </div>

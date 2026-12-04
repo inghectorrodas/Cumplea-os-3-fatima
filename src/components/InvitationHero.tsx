@@ -78,8 +78,8 @@ const FLOATING_BALLOONS = [
   {
     id: 'b-coral',
     src: PARTY_DECORATIONS.balloonCoral,
-    positionClass: 'left-2 top-2 sm:left-4 sm:top-3 md:left-[2%] md:top-[8%]',
-    sizeClass: 'w-12 sm:w-16 md:w-20',
+    positionClass: 'left-1.5 top-2 sm:left-4 sm:top-3 xl:left-[2%] xl:top-[8%]',
+    sizeClass: 'w-10 sm:w-14 md:w-16 xl:w-20',
     showOnMobile: true,
     confettiX: 8,
     confettiY: 14,
@@ -88,8 +88,8 @@ const FLOATING_BALLOONS = [
   {
     id: 'b-yellow',
     src: PARTY_DECORATIONS.balloonYellow,
-    positionClass: 'right-2 top-2 sm:right-4 sm:top-3 md:right-[2%] md:top-[8%]',
-    sizeClass: 'w-12 sm:w-16 md:w-20',
+    positionClass: 'right-1.5 top-2 sm:right-4 sm:top-3 xl:right-[2%] xl:top-[8%]',
+    sizeClass: 'w-10 sm:w-14 md:w-16 xl:w-20',
     showOnMobile: true,
     confettiX: 92,
     confettiY: 14,
@@ -99,7 +99,7 @@ const FLOATING_BALLOONS = [
     id: 'b-green',
     src: PARTY_DECORATIONS.balloonGreen,
     positionClass: 'left-[1.5%] top-[44%]',
-    sizeClass: 'w-16 lg:w-20',
+    sizeClass: 'w-16 xl:w-20',
     showOnMobile: false,
     confettiX: 6,
     confettiY: 48,
@@ -109,7 +109,7 @@ const FLOATING_BALLOONS = [
     id: 'b-rose',
     src: PARTY_DECORATIONS.balloonRose,
     positionClass: 'left-[2.5%] bottom-[6%]',
-    sizeClass: 'w-16 lg:w-20',
+    sizeClass: 'w-16 xl:w-20',
     showOnMobile: false,
     confettiX: 8,
     confettiY: 84,
@@ -119,7 +119,7 @@ const FLOATING_BALLOONS = [
     id: 'b-blush',
     src: PARTY_DECORATIONS.balloonBlush,
     positionClass: 'right-[2%] bottom-[8%]',
-    sizeClass: 'w-16 lg:w-20',
+    sizeClass: 'w-16 xl:w-20',
     showOnMobile: false,
     confettiX: 92,
     confettiY: 82,
@@ -211,7 +211,7 @@ export function InvitationHero({
           src={PARTY_DECORATIONS.hangingStars}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-auto w-[210px] sm:w-[270px] md:w-[320px] drop-shadow-sm"
+          className="h-auto w-[176px] sm:w-[250px] md:w-[300px] drop-shadow-sm"
         />
       </motion.div>
 
@@ -238,7 +238,7 @@ export function InvitationHero({
               scale: { duration: 0.2 },
               opacity: { duration: 0.2 },
             }}
-            className={`${balloon.showOnMobile ? 'block' : 'hidden md:block'} ${balloon.positionClass} absolute z-10 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-white ${
+            className={`${balloon.showOnMobile ? 'block' : 'hidden xl:block'} ${balloon.positionClass} absolute z-10 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-white ${
               isPopped ? 'pointer-events-none' : ''
             }`}
           >
@@ -332,30 +332,30 @@ export function InvitationHero({
                 <div className="text-center text-xs font-semibold text-[#6B587E]">
                   {countdown.isPartyDay ? '¡Hoy es el gran día!' : 'Falta muy poco para celebrar:'}
                 </div>
-                <div className="mt-2 grid grid-cols-4 gap-2.5 sm:gap-3">
-                  <div className="rounded-2xl border border-[#F49AC1]/50 bg-[#FFEBF4] px-2 py-2.5 text-center">
-                    <div className="font-mono text-2xl font-semibold text-[#B4236B] tabular-nums">
+                <div className="mt-2 grid grid-cols-4 gap-1.5 sm:gap-3">
+                  <div className="rounded-2xl border border-[#F49AC1]/50 bg-[#FFEBF4] px-1 py-2 text-center sm:px-2 sm:py-2.5">
+                    <div className="font-mono text-xl font-semibold text-[#B4236B] tabular-nums sm:text-2xl">
                       {String(countdown.days).padStart(2, '0')}
                     </div>
-                    <div className="text-[11px] font-semibold text-[#7E3459]">Días</div>
+                    <div className="text-[10px] font-semibold text-[#7E3459] sm:text-[11px]">Días</div>
                   </div>
-                  <div className="rounded-2xl border border-[#8CD3F5]/60 bg-[#E8F6FE] px-2 py-2.5 text-center">
-                    <div className="font-mono text-2xl font-semibold text-[#1E6E9E] tabular-nums">
+                  <div className="rounded-2xl border border-[#8CD3F5]/60 bg-[#E8F6FE] px-1 py-2 text-center sm:px-2 sm:py-2.5">
+                    <div className="font-mono text-xl font-semibold text-[#1E6E9E] tabular-nums sm:text-2xl">
                       {String(countdown.hours).padStart(2, '0')}
                     </div>
-                    <div className="text-[11px] font-semibold text-[#2A5E7E]">Horas</div>
+                    <div className="text-[10px] font-semibold text-[#2A5E7E] sm:text-[11px]">Horas</div>
                   </div>
-                  <div className="rounded-2xl border border-[#FCE878] bg-[#FFF8DC] px-2 py-2.5 text-center">
-                    <div className="font-mono text-2xl font-semibold text-[#946800] tabular-nums">
+                  <div className="rounded-2xl border border-[#FCE878] bg-[#FFF8DC] px-1 py-2 text-center sm:px-2 sm:py-2.5">
+                    <div className="font-mono text-xl font-semibold text-[#946800] tabular-nums sm:text-2xl">
                       {String(countdown.minutes).padStart(2, '0')}
                     </div>
-                    <div className="text-[11px] font-semibold text-[#7A590C]">Minutos</div>
+                    <div className="text-[10px] font-semibold text-[#7A590C] sm:text-[11px]">Minutos</div>
                   </div>
-                  <div className="rounded-2xl border border-[#D4BBE8] bg-[#F2E9FB] px-2 py-2.5 text-center">
-                    <div className="font-mono text-2xl font-semibold text-[#6B3E8C] tabular-nums">
+                  <div className="rounded-2xl border border-[#D4BBE8] bg-[#F2E9FB] px-1 py-2 text-center sm:px-2 sm:py-2.5">
+                    <div className="font-mono text-xl font-semibold text-[#6B3E8C] tabular-nums sm:text-2xl">
                       {String(countdown.seconds).padStart(2, '0')}
                     </div>
-                    <div className="text-[11px] font-semibold text-[#5E3A7A]">Segundos</div>
+                    <div className="text-[10px] font-semibold text-[#5E3A7A] sm:text-[11px]">Segundos</div>
                   </div>
                 </div>
               </div>
@@ -437,8 +437,8 @@ export function InvitationHero({
           </div>
 
           {/* Right column: Interactive Photo & Poster Showcase */}
-          <div className="flex flex-col gap-4 lg:col-span-5">
-            <div className="relative flex-1 overflow-hidden rounded-[2rem] border-2 border-[#FCE878]/75 bg-[#5E3577] shadow-lg min-h-[360px]">
+          <div className="mx-auto flex w-full max-w-md flex-col gap-4 lg:col-span-5 lg:max-w-none">
+            <div className="relative flex-1 overflow-hidden rounded-[2rem] border-2 border-[#FCE878]/75 bg-[#5E3577] shadow-lg aspect-[4/5] sm:aspect-[4/4] lg:aspect-auto lg:min-h-[380px]">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentSlide.id}
@@ -446,7 +446,7 @@ export function InvitationHero({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.98 }}
                   transition={{ duration: 0.2 }}
-                  className={`relative h-full min-h-[360px] w-full overflow-hidden ${currentSlide.bgClass}`}
+                  className={`relative h-full w-full overflow-hidden ${currentSlide.bgClass}`}
                 >
                   <img
                     src={currentSlide.src}
