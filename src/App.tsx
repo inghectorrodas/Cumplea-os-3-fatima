@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   Copy,
+  ExternalLink,
   Lock,
   MapPin,
   MessageCircle,
@@ -176,6 +177,14 @@ export default function App() {
     });
   };
 
+  const handleDeleteGuest = (guestId: string) => {
+    setGuests((prev) => {
+      const next = prev.filter((g) => g.id !== guestId);
+      void persistAdminGuests(next);
+      return next;
+    });
+  };
+
   const handleImportGuests = (imported: Guest[]) => {
     setGuests(imported);
     void persistAdminGuests(imported);
@@ -264,7 +273,9 @@ export default function App() {
 
   const handleCopyAddress = async () => {
     try {
-      await navigator.clipboard.writeText(EVENT_INFO.locationDetail);
+      await navigator.clipboard.writeText(
+        `${EVENT_INFO.locationDetail}\nGoogle Maps: ${EVENT_INFO.mapsUrl}`,
+      );
       setCopiedAddress(true);
       setTimeout(() => setCopiedAddress(false), 2500);
     } catch {
@@ -481,6 +492,16 @@ export default function App() {
                   </div>
 
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <a
+                      href={EVENT_INFO.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FCE878] px-4 py-2 text-xs font-bold text-[#2B1B38] shadow-xs transition-colors hover:bg-[#F7DC52]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      Abrir en Google Maps
+                    </a>
+
                     <button
                       type="button"
                       onClick={handleCopyAddress}
@@ -547,6 +568,7 @@ export default function App() {
             guests={guests}
             onUpdateGuest={handleUpdateGuest}
             onAddGuest={handleAddGuest}
+            onDeleteGuest={handleDeleteGuest}
             onImportGuests={handleImportGuests}
             onResetGuests={handleResetGuests}
           />

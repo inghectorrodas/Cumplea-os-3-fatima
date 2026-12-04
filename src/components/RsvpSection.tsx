@@ -205,7 +205,6 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
   const handleSelectGuest = (guest: Guest) => {
     setSelectedId(guest.id);
     setIsRegisteringNew(false);
-    setSavedReceipt(null);
     setFormError('');
     setName(guest.name);
     setPhone(guest.phone || (normalizePhone(query).length >= 7 ? formatPhoneDisplay(query) : ''));
@@ -216,6 +215,12 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
       guest.notes && !normalizeText(guest.notes).includes('confirmo') ? guest.notes : '',
     );
     setStatus(guest.status === 'declined' ? 'declined' : 'confirmed');
+
+    if (guest.status === 'confirmed') {
+      setSavedReceipt(guest);
+    } else {
+      setSavedReceipt(null);
+    }
   };
 
   const handleStartNewGuest = () => {
@@ -264,14 +269,18 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
     }
 
     const formattedPhone = formatPhoneDisplay(cleanPhoneDigits);
+    const finalAdults = status === 'declined' ? 0 : isRegisteringNew ? adults : (selectedGuest ? selectedGuest.adults : adults);
+    const finalBoys = status === 'declined' ? 0 : isRegisteringNew ? boys : (selectedGuest ? selectedGuest.boys : boys);
+    const finalGirls = status === 'declined' ? 0 : isRegisteringNew ? girls : (selectedGuest ? selectedGuest.girls : girls);
+
     const updatedGuest: Guest = selectedGuest
       ? {
           ...selectedGuest,
           name: cleanName,
           phone: formattedPhone,
-          adults: status === 'declined' ? 0 : adults,
-          boys: status === 'declined' ? 0 : boys,
-          girls: status === 'declined' ? 0 : girls,
+          adults: finalAdults,
+          boys: finalBoys,
+          girls: finalGirls,
           unspecifiedKids: 0,
           status,
           notes: greeting.trim() || selectedGuest.notes,
@@ -283,9 +292,9 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
           orderNumber: '',
           name: cleanName,
           phone: formattedPhone,
-          adults: status === 'declined' ? 0 : adults,
-          boys: status === 'declined' ? 0 : boys,
-          girls: status === 'declined' ? 0 : girls,
+          adults: finalAdults,
+          boys: finalBoys,
+          girls: finalGirls,
           unspecifiedKids: 0,
           status,
           notes: greeting.trim(),
@@ -652,7 +661,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                         accentClass="text-[#6B3E8C]"
                       />
                       <CountStepper
-                        label="Niños (Varones)"
+                        label="Niños"
                         hint="Para dulceros y sorpresas de niño"
                         value={boys}
                         onChange={setBoys}
@@ -660,7 +669,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                         accentClass="text-[#1E6E9E]"
                       />
                       <CountStepper
-                        label="Niñas (Hembras)"
+                        label="Niñas"
                         hint="Para dulceros y sorpresas de niña"
                         value={girls}
                         onChange={setGirls}
@@ -671,8 +680,12 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FCE878] bg-[#FFF9E2] px-4 py-3 text-sm">
                         <span className="font-semibold text-[#5C4300]">Resumen de tu grupo:</span>
                         <span className="font-semibold text-[#2B1B38] tabular-nums">
-                          {adults} adultos · {previewKids} niños ({boys} V / {girls} H) ·{' '}
-                          <span className="text-[#D64086]">{previewTotal} personas</span>
+                          {adults} {adults === 1 ? 'adulto' : 'adultos'} · {boys}{' '}
+                          {boys === 1 ? 'niño' : 'niños'} · {girls}{' '}
+                          {girls === 1 ? 'niña' : 'niñas'} ·{' '}
+                          <span className="text-[#D64086]">
+                            {previewTotal} {previewTotal === 1 ? 'persona' : 'personas'}
+                          </span>
                         </span>
                       </div>
                     </div>
@@ -731,7 +744,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                         </h3>
                         <p className="mt-1 text-sm text-[#1D6442]">
                           {savedReceipt.status === 'confirmed'
-                            ? `Confirmamos a ${savedReceipt.name} (${savedReceipt.phone}) con ${getGuestTotal(savedReceipt)} personas: ${savedReceipt.adults} adultos, ${savedReceipt.boys} niños y ${savedReceipt.girls} niñas.`
+                            ? `Confirmamos a ${savedReceipt.name} (${savedReceipt.phone}) con ${getGuestTotal(savedReceipt)} ${getGuestTotal(savedReceipt) === 1 ? 'persona' : 'personas'}: ${savedReceipt.adults} ${savedReceipt.adults === 1 ? 'adulto' : 'adultos'}, ${savedReceipt.boys} ${savedReceipt.boys === 1 ? 'niño' : 'niños'} y ${savedReceipt.girls} ${savedReceipt.girls === 1 ? 'niña' : 'niñas'}.`
                             : `Registramos que ${savedReceipt.name} (${savedReceipt.phone}) no podrá asistir.`}
                         </p>
                       </div>
@@ -770,13 +783,15 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                         )}
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setSavedReceipt(null)}
-                        className="mx-auto text-xs font-semibold text-[#4B3261] underline underline-offset-4 hover:text-[#2B1B38] sm:ml-auto sm:mr-0 cursor-pointer"
-                      >
-                        Editar conteo
-                      </button>
+                      {savedReceipt.status !== 'confirmed' && (
+                        <button
+                          type="button"
+                          onClick={() => setSavedReceipt(null)}
+                          className="mx-auto text-xs font-semibold text-[#4B3261] underline underline-offset-4 hover:text-[#2B1B38] sm:ml-auto sm:mr-0 cursor-pointer"
+                        >
+                          Editar conteo
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

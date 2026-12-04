@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Calendar, Clock, Eye, MapPin, MessageCircle, PartyPopper, Play } from 'lucide-react';
+import { Calendar, Clock, ExternalLink, Eye, MapPin, MessageCircle, PartyPopper, Play } from 'lucide-react';
 import { PARTY_DECORATIONS } from '../data/decorations';
 import { EVENT_INFO, WHATSAPP_DISPLAY } from '../data/initialGuests';
 
@@ -395,6 +395,15 @@ export function InvitationHero({
                     <dd className="mt-0.5 text-sm font-semibold text-[#2B1B38]">
                       {EVENT_INFO.locationDetail}
                     </dd>
+                    <a
+                      href={EVENT_INFO.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg bg-white/90 px-3 py-1 text-xs font-semibold text-[#B4236B] ring-1 ring-[#F49AC1]/70 transition-colors hover:bg-white hover:text-[#8E1852]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      Ver ubicación en Google Maps
+                    </a>
                   </div>
                 </div>
               </dl>

@@ -11,6 +11,7 @@ export const EVENT_INFO = {
   timeLabel: 'A partir de las 2:00 PM',
   locationShort: 'Ereguayquín, Usulután',
   locationDetail: 'Donde siempre, en Ereguayquín después de la cancha de fútbol de las Paolas',
+  mapsUrl: 'https://maps.app.goo.gl/cemQ8vXWPi18mNAM7?g_st=ac',
   posterUrl: '/assets/aistudio/Invitaci_n_de_cumplea_os_-_Alegre_y_colorida_20261204_063225_0000_53adf91a.png',
   photoSnowWhiteUrl: '/assets/aistudio/Screenshot_20261128-111655_6fed45b3.jpg',
   photoPinkBoxUrl: '/assets/aistudio/Screenshot_20261204-063015_f61b7609.jpg',
@@ -624,43 +625,40 @@ export function calculateTotals(guests: Guest[]): PartyTotals {
 
 export function buildWhatsAppConfirmationMessage(guest: Guest): string {
   const total = getGuestTotal(guest);
-  const totalKids = getGuestKidsTotal(guest);
 
   if (guest.status === 'declined') {
     return [
-      `Hola! Soy *${guest.name}*${guest.phone ? ` (Tel: ${guest.phone})` : ''}.`,
-      `Muchas gracias por la invitación a los 3 años de Fátima Belén, pero lamentablemente no podremos asistir.`,
-      `¡Le deseamos un muy feliz cumpleaños!`,
+      `¡Hola! Soy ${guest.name}.`,
+      `Muchas gracias por la invitación al cumpleaños #3 de Fátima Belén, pero lamentablemente no podremos asistir.`,
+      `¡Le deseamos un muy feliz cumpleaños! 🎂💕`,
     ].join('\n');
   }
 
+  const breakdownParts: string[] = [
+    `${guest.adults === 1 ? 'Adulto' : 'Adultos'}: ${guest.adults}`,
+  ];
+  if (guest.boys > 0) {
+    breakdownParts.push(`${guest.boys} : ${guest.boys === 1 ? 'Niño' : 'Niños'}`);
+  }
+  if (guest.girls > 0) {
+    breakdownParts.push(`${guest.girls} : ${guest.girls === 1 ? 'Niña' : 'Niñas'}`);
+  }
+  if (guest.unspecifiedKids > 0) {
+    breakdownParts.push(
+      `${guest.unspecifiedKids} : ${guest.unspecifiedKids === 1 ? 'Niño/a' : 'Niños/as'}`,
+    );
+  }
+
   const lines = [
-    `¡Hola! Confirmo asistencia al cumpleaños #3 de *Fátima Belén* (27 de diciembre, 2:00 PM).`,
-    ``,
-    `*Invitado / Familia:* ${guest.name}`,
+    `¡Hola! 😊 Confirmo mi asistencia al cumpleaños #3 de Fátima Belén, el 27 de diciembre a las 2:00 p. m.`,
+    `Familia: ${guest.name}`,
+    breakdownParts.join(' | '),
+    `Total de asistentes: ${total}`,
+    `¡Gracias por la invitación! 🎂💕`,
   ];
 
-  if (guest.phone) {
-    lines.push(`*Teléfono:* ${guest.phone}`);
-  }
-
-  lines.push(
-    `*Adultos:* ${guest.adults}`,
-    `*Niños (varones):* ${guest.boys}`,
-    `*Niñas (hembras):* ${guest.girls}`,
-  );
-
-  if (guest.unspecifiedKids > 0) {
-    lines.push(`*Niños sin especificar:* ${guest.unspecifiedKids}`);
-  }
-
-  lines.push(
-    `*Total niños:* ${totalKids}`,
-    `*Total personas:* ${total}`,
-  );
-
   if (guest.notes && !normalizeText(guest.notes).includes('confirmo')) {
-    lines.push('', `*Mensaje para Fátima Belén:* ${guest.notes}`);
+    lines.push(`Mensaje: ${guest.notes}`);
   }
 
   return lines.join('\n');
@@ -669,6 +667,74 @@ export function buildWhatsAppConfirmationMessage(guest: Guest): string {
 export function buildWhatsAppUrl(guest: Guest): string {
   const message = buildWhatsAppConfirmationMessage(guest);
   return `https://wa.me/${WHATSAPP_E164}?text=${encodeURIComponent(message)}`;
+}
+
+export interface GuestPhoneTarget {
+  display: string;
+  e164: string;
+}
+
+export function extractPhoneTargets(rawPhone: string): GuestPhoneTarget[] {
+  if (!rawPhone || !rawPhone.trim()) return [];
+  const segments = rawPhone
+    .split(/[/,;|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const seen = new Set<string>();
+  const targets: GuestPhoneTarget[] = [];
+
+  for (const seg of segments) {
+    const rawDigits = seg.replace(/\D/g, '');
+    let e164 = '';
+    if (rawDigits.startsWith('00503') && rawDigits.length >= 13) {
+      e164 = rawDigits.slice(2);
+    } else if (rawDigits.startsWith('503') && rawDigits.length === 11) {
+      e164 = rawDigits;
+    } else if (rawDigits.startsWith('1') && rawDigits.length === 11) {
+      e164 = rawDigits;
+    } else if (rawDigits.length === 8) {
+      e164 = `503${rawDigits}`;
+    } else if (rawDigits.length >= 10) {
+      e164 = rawDigits;
+    }
+
+    if (e164 && !seen.has(e164)) {
+      seen.add(e164);
+      targets.push({
+        display: formatPhoneDisplay(seg),
+        e164,
+      });
+    }
+  }
+
+  return targets;
+}
+
+export function buildGuestInviteMessage(guest: Guest, inviteUrl: string): string {
+  return [
+    `¡Hola, ${guest.name}! 🎉🎂`,
+    `Te invitamos con mucho cariño a celebrar el cumpleaños #3 de *${EVENT_INFO.honoree}* 💕`,
+    ``,
+    `📅 *Fecha:* ${EVENT_INFO.dateLabel}`,
+    `⏰ *Hora:* ${EVENT_INFO.timeLabel}`,
+    `📍 *Lugar:* ${EVENT_INFO.locationDetail}`,
+    `🗺️ *Ubicación en Google Maps:* ${EVENT_INFO.mapsUrl}`,
+    ``,
+    `✨ Abre tu invitación y confirma tu asistencia aquí:`,
+    inviteUrl,
+    ``,
+    `¡Te esperamos, no faltes! 🎈🌈`,
+  ].join('\n');
+}
+
+export function buildGuestInviteWhatsAppUrl(
+  guest: Guest,
+  phoneE164: string,
+  inviteUrl: string,
+): string {
+  const message = buildGuestInviteMessage(guest, inviteUrl);
+  return `https://wa.me/${phoneE164}?text=${encodeURIComponent(message)}`;
 }
 
 export const PUBLIC_INVITE_URL = 'https://fatima.wasmer.app/?inv=3anos';
@@ -689,6 +755,7 @@ export function buildShareInvitationText(inviteUrl: string): string {
     `Fecha: Domingo 27 de diciembre`,
     `Hora: A partir de las 2:00 PM`,
     `Lugar: Ereguayquín, Usulután (después de la cancha de fútbol de las Paolas)`,
+    `Ubicación en Google Maps: ${EVENT_INFO.mapsUrl}`,
     ``,
     `Abre la invitación y confirma tu asistencia aquí:`,
     inviteUrl,
@@ -721,6 +788,49 @@ export async function shareInvitationWithPoster(inviteUrl: string): Promise<'sha
 
       await navigator.share({
         title: 'Fátima Belén cumple 3 años · ¡Estás invitado!',
+        text,
+        url: inviteUrl,
+      });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'shared';
+      }
+    }
+  }
+
+  return 'fallback';
+}
+
+export async function shareGuestInviteWithPoster(
+  guest: Guest,
+  inviteUrl: string,
+): Promise<'shared' | 'fallback'> {
+  const text = buildGuestInviteMessage(guest, inviteUrl);
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      const response = await fetch(EVENT_INFO.posterUrl);
+      const blob = await response.blob();
+      const file = new File(
+        [blob],
+        `Invitacion_Fatima_Belen_${guest.name.replace(/[^a-zA-Z0-9]/g, '_')}.png`,
+        {
+          type: blob.type || 'image/png',
+        },
+      );
+
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `Invitación Fátima Belén - ${guest.name}`,
+          text,
+        });
+        return 'shared';
+      }
+
+      await navigator.share({
+        title: `Invitación Fátima Belén - ${guest.name}`,
         text,
         url: inviteUrl,
       });
