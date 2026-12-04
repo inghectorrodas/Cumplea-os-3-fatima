@@ -161,7 +161,35 @@ export async function fetchPublicSheetCsv(
 ): Promise<{ ok: boolean; csv?: string; message?: string }> {
   const params = new URLSearchParams({ spreadsheetId });
   if (gid) params.set('gid', gid);
-  const res = await fetch(`/api/sheets/public-csv?${params.toString()}`);
-  const data = (await res.json()) as { ok: boolean; csv?: string; message?: string };
-  return data;
+
+  try {
+    const res = await fetch(`/api/sheets/public-csv?${params.toString()}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      return (await res.json()) as { ok: boolean; csv?: string; message?: string };
+    }
+  } catch {
+    // Static host without /api backend; try direct gviz CSV fetch
+  }
+
+  try {
+    const directUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(
+      spreadsheetId,
+    )}/gviz/tq?tqx=out:csv${gid ? `&gid=${encodeURIComponent(gid)}` : ''}`;
+    const directRes = await fetch(directUrl);
+    const body = await directRes.text();
+    if (!directRes.ok || body.trim().startsWith('<!DOCTYPE') || body.includes('accounts.google.com')) {
+      return {
+        ok: false,
+        message:
+          'No se pudo leer directo. Asegúrate de que la hoja esté compartida como "Cualquier persona con el enlace (Lector)" o usa Sign in with Google.',
+      };
+    }
+    return { ok: true, csv: body };
+  } catch {
+    return {
+      ok: false,
+      message: 'No se pudo conectar con Google Sheets desde este navegador.',
+    };
+  }
 }

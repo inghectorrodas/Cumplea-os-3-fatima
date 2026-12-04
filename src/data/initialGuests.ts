@@ -671,10 +671,15 @@ export function buildWhatsAppUrl(guest: Guest): string {
   return `https://wa.me/${WHATSAPP_E164}?text=${encodeURIComponent(message)}`;
 }
 
+export const PUBLIC_INVITE_URL = 'https://fatima.wasmer.app/';
+
 export function getPublicInviteUrl(): string {
-  if (typeof window === 'undefined') return '';
-  const origin = window.location.origin.replace('://ais-dev-', '://ais-pre-');
-  return `${origin}${window.location.pathname}`;
+  if (typeof window === 'undefined') return PUBLIC_INVITE_URL;
+  const host = window.location.hostname;
+  if (host.startsWith('ais-dev-') || host === 'localhost' || host === '127.0.0.1') {
+    return PUBLIC_INVITE_URL;
+  }
+  return `${window.location.origin}${window.location.pathname}`;
 }
 
 export function buildShareInvitationText(inviteUrl: string): string {

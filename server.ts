@@ -315,9 +315,22 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const distIndexPath = path.join(distDir, 'index.html');
+    const defaultPreOrigin = 'https://fatima.wasmer.app';
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res) => {
+      try {
+        let html = fs.readFileSync(distIndexPath, 'utf8');
+        const forwardedHost = req.header('x-forwarded-host') || req.get('host') || '';
+        const cleanHost = forwardedHost.split(',')[0].trim();
+        if (cleanHost && !cleanHost.startsWith('localhost') && !cleanHost.startsWith('127.0.0.1') && !cleanHost.startsWith('ais-dev-')) {
+          const proto = (req.header('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+          html = html.replaceAll(defaultPreOrigin, `${proto}://${cleanHost}`);
+        }
+        res.type('html').send(html);
+      } catch {
+        res.sendFile(distIndexPath);
+      }
     });
   }
 
