@@ -1,7 +1,7 @@
 import { Guest, PartyTotals } from '../types/guest';
 
-export const WHATSAPP_DISPLAY = '7687-4760';
-export const WHATSAPP_E164 = '50376874760';
+export const HOST_WHATSAPP_DISPLAY = '7687-4760';
+export const HOST_WHATSAPP_E164 = '50376874760';
 
 export const EVENT_INFO = {
   honoree: 'Fátima Belén',
@@ -10,15 +10,21 @@ export const EVENT_INFO = {
   shortDate: '27 de diciembre',
   timeLabel: 'A partir de las 2:00 PM',
   locationShort: 'Ereguayquín, Usulután',
-  locationDetail: 'Donde siempre, en Ereguayquín después de la cancha de fútbol de las Paolas',
+  locationDetail:
+    'Donde siempre, en Ereguayquín después de la cancha de fútbol de las Paolas',
   mapsUrl: 'https://maps.app.goo.gl/cemQ8vXWPi18mNAM7?g_st=ac',
-  posterUrl: '/assets/aistudio/Invitaci_n_de_cumplea_os_-_Alegre_y_colorida_20261204_063225_0000_53adf91a.png',
+  posterUrl:
+    '/assets/aistudio/Invitaci_n_de_cumplea_os_-_Alegre_y_colorida_20261204_063225_0000_53adf91a.png',
   photoSnowWhiteUrl: '/assets/aistudio/Screenshot_20261128-111655_6fed45b3.jpg',
   photoPinkBoxUrl: '/assets/aistudio/Screenshot_20261204-063015_f61b7609.jpg',
   introVideoUrl: '/assets/aistudio/667073424_1796389412193462_19d50bec.mp4',
 };
 
-export const INITIAL_RAW_CSV = `,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
+/**
+ * Datos íntegros de la hoja de Google Sheets 2026:
+ * https://docs.google.com/spreadsheets/d/1HGfpzKxp_86PsV7pW8rNv2-RU896RKf-Pa0qMLNr9_M/edit
+ */
+const RAW_GUEST_CSV = `,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
 1,HECTOR,1,Roxanita,3,2,1,1,+503 7886 3942
 1,HECTOR,2,Karla,2,,,,+503 7886 1113
 1,HECTOR,3,Graciela,3,1,1,,+503 7258 9060
@@ -33,7 +39,7 @@ export const INITIAL_RAW_CSV = `,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFON
 1,HECTOR,12,Tío Arturo,3,,,,7616 5143
 1,HECTOR,13,Tía josefita y Víctor Manuel,2,,,,+503 7439 7626
 1,HECTOR,14,Jorge Rodas,2,,,,+503 7497 2431
-1,HECTOR,15,Ana Lucía,3,1,1,,7742 1966
+1,HECTOR,15,Ana Lucía,3,1,1,,7742 1966,Confirmado - Ahí estarémos mi princesa te amo mucho
 1,HECTOR,16,Niña gloria,1,,,,7736 3673
 1,HECTOR,17,Oscar,0,0,,0,7107 1904 / +503 7103 1904
 1,HECTOR,18,Danny Prim Oscars,3,1,1,,+503 7742 0592
@@ -48,8 +54,8 @@ export const INITIAL_RAW_CSV = `,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFON
 1,HECTOR,27,ricky,1,,,,+1 323-303-6647
 1,HECTOR,30,niña Araceli,2,,,,+503 7696 4238
 1,HECTOR,31,TIO MARIO,2,,,,7286 4948
-1,HECTOR,32,Madrina Lorena,3,,,,+503 7717 6091
-,HECTOR,33,Milton ,2,,,,503 77344853
+1,HECTOR,32,Madrina Lorena,3,,,,+503 7717 609
+1,HECTOR,33,Milton ,2,,,,503 77344853
 ,,,,,,,,+503 7734 4853
 ,,,,,,,,7914 2716 / 7741 2031
 ,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
@@ -115,16 +121,16 @@ export const INITIAL_RAW_CSV = `,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFON
 5,MI MAMA,10,catocha,3,,,,78897378
 5,MI MAMA,11,blanca Ofelia ,4,,,,+503 7195 2277`;
 
-export function normalizeText(value: string): string {
-  return value
+export function normalizeSearchText(text: string): string {
+  return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
 }
 
-export function normalizePhone(value: string): string {
-  const digits = value.replace(/\D/g, '');
+export function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
   if (digits.startsWith('00503') && digits.length >= 9) {
     return digits.slice(5);
   }
@@ -137,23 +143,26 @@ export function normalizePhone(value: string): string {
   return digits;
 }
 
-export function phoneMatchesQuery(guestPhone: string, queryDigits: string): boolean {
-  if (!guestPhone || queryDigits.length < 2) return false;
-  const normQueryDigits = normalizePhone(queryDigits);
-  const queryCandidates = Array.from(
-    new Set([queryDigits, normQueryDigits].filter((q) => q.length >= 2)),
+export function phoneMatchesQuery(
+  storedPhoneField: string,
+  queryDigits: string
+): boolean {
+  if (!storedPhoneField || queryDigits.length < 2) return false;
+  const normalizedQuery = normalizePhone(queryDigits);
+  const candidates = Array.from(
+    new Set([queryDigits, normalizedQuery].filter((q) => q.length >= 2))
   );
 
-  const segments = guestPhone
+  const parts = storedPhoneField
     .split(/[/,;|]+/)
-    .map((s) => s.trim())
+    .map((p) => p.trim())
     .filter(Boolean);
 
-  for (const seg of segments) {
-    const rawDigits = seg.replace(/\D/g, '');
-    const normDigits = normalizePhone(seg);
-    for (const q of queryCandidates) {
-      if (normDigits.includes(q) || rawDigits.includes(q)) {
+  for (const part of parts) {
+    const rawDigits = part.replace(/\D/g, '');
+    const localDigits = normalizePhone(part);
+    for (const q of candidates) {
+      if (localDigits.includes(q) || rawDigits.includes(q)) {
         return true;
       }
     }
@@ -161,15 +170,15 @@ export function phoneMatchesQuery(guestPhone: string, queryDigits: string): bool
   return false;
 }
 
-export function formatPhoneDisplay(value: string): string {
-  const trimmed = value.trim();
+export function formatPhoneDisplay(phone: string): string {
+  const trimmed = phone.trim();
   if (!trimmed) return '';
   if (trimmed.includes('/')) {
-    const formattedParts = trimmed
+    const parts = trimmed
       .split('/')
-      .map((part) => formatPhoneDisplay(part))
+      .map((p) => formatPhoneDisplay(p))
       .filter(Boolean);
-    return Array.from(new Set(formattedParts)).join(' / ');
+    return Array.from(new Set(parts)).join(' / ');
   }
   const digits = normalizePhone(trimmed);
   if (digits.length === 8) {
@@ -178,111 +187,136 @@ export function formatPhoneDisplay(value: string): string {
   return trimmed;
 }
 
-function splitCsvLine(line: string, delimiter: string): string[] {
+function splitDelimitedLine(line: string, delimiter: string): string[] {
   const result: string[] = [];
   let current = '';
   let inQuotes = false;
 
   for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (ch === '"') {
+    const char = line[i];
+    if (char === '"') {
       if (inQuotes && line[i + 1] === '"') {
         current += '"';
         i += 1;
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (ch === delimiter && !inQuotes) {
+    } else if (char === delimiter && !inQuotes) {
       result.push(current.trim());
       current = '';
     } else {
-      current += ch;
+      current += char;
     }
   }
   result.push(current.trim());
   return result;
 }
 
-function parseIntSafe(value: string | undefined): number {
-  if (!value) return 0;
-  const parsed = Number.parseInt(value.replace(/[^\d-]/g, ''), 10);
-  return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+function parseNumber(val: string | undefined): number {
+  if (!val) return 0;
+  const n = Number.parseInt(val.replace(/[^\d-]/g, ''), 10);
+  return Number.isNaN(n) || n < 0 ? 0 : n;
 }
 
-export const DEFAULT_GOOGLE_SHEET_ID = '1HGfpzKxp_86PsV7pW8rNv2-RU896RKf-Pa0qMLNr9_M';
-export const DEFAULT_GOOGLE_SHEET_URL =
+export const ACTIVE_GOOGLE_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/1HGfpzKxp_86PsV7pW8rNv2-RU896RKf-Pa0qMLNr9_M/edit?usp=drivesdk';
 
 export function extractSpreadsheetId(input: string): string {
   const trimmed = input.trim();
   const match = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if (match && match[1]) return match[1];
+  if (match && match[1]) {
+    return match[1];
+  }
   return trimmed;
 }
 
-export function extractSpreadsheetGid(input: string): string {
+export function extractSheetGid(input: string): string {
   const match = input.match(/[?&#]gid=(\d+)/);
   return match && match[1] ? match[1] : '';
 }
 
-export function parseGuestsFromRows(rows: string[][], defaultGroup = ''): Guest[] {
+export function parseGuestsFromRows(
+  rows: (string | number | null | undefined)[][],
+  defaultGroup = ''
+): Guest[] {
   if (!rows || rows.length === 0) return [];
 
   const nonEmptyRows = rows.filter((row) =>
-    row.some((cell) => String(cell ?? '').trim().length > 0),
+    row.some((cell) => String(cell ?? '').trim().length > 0)
   );
   if (nonEmptyRows.length === 0) return [];
 
-  const findHeaderInRow = (row: string[]) => {
-    const normRow = row.map((h) => normalizeText(String(h ?? '')));
+  const inspectRow = (row: (string | number | null | undefined)[]) => {
+    const normRow = row.map((c) => normalizeSearchText(String(c ?? '')));
     const findCol = (keywords: string[]) =>
-      normRow.findIndex((cell) => keywords.some((kw) => cell.includes(kw)));
-    const hasName = findCol(['nombre', 'invitado', 'encargado', 'familia', 'persona']) !== -1;
+      normRow.findIndex((cell) => keywords.some((k) => cell.includes(k)));
+
+    const hasName =
+      findCol(['nombre', 'invitado', 'encargado', 'familia', 'persona']) !== -1;
     const hasPhone =
-      findCol(['telefono', 'celular', 'whatsapp', 'phone', 'movil', 'tel', 'contacto', 'cel']) !== -1;
-    const hasCount = findCol(['cantidad', 'total', 'adulto']) !== -1;
-    const hasKids = findCol(['ninos', 'nino', 'baron', 'varon', 'hembra', 'nina']) !== -1;
-    const looksLikeDataPhone = row.some((cell) => {
-      const digits = String(cell ?? '').replace(/\D/g, '');
-      return digits.length >= 7 && digits.length <= 15;
+      findCol([
+        'telefono',
+        'celular',
+        'whatsapp',
+        'phone',
+        'movil',
+        'tel',
+        'contacto',
+        'cel',
+      ]) !== -1;
+    const hasTotal = findCol(['cantidad', 'total', 'adulto']) !== -1;
+    const hasKids =
+      findCol(['ninos', 'nino', 'baron', 'varon', 'hembra', 'nina']) !== -1;
+
+    const looksLikeDataPhone = row.some((c) => {
+      const d = String(c ?? '').replace(/\D/g, '');
+      return d.length >= 7 && d.length <= 15;
     });
 
     const score =
       (hasName ? 1 : 0) +
       (hasPhone ? 1 : 0) +
-      (hasCount ? 1 : 0) +
+      (hasTotal ? 1 : 0) +
       (hasKids ? 1 : 0);
-    return { normRow, findCol, score, hasName, hasPhone, looksLikeDataPhone };
+
+    return {
+      normRow,
+      findCol,
+      score,
+      hasName,
+      hasPhone,
+      looksLikeDataPhone,
+    };
   };
 
-  let headerRowIdx = -1;
-  let bestHeader: ReturnType<typeof findHeaderInRow> | null = null;
+  let headerIdx = -1;
+  let bestHeader: ReturnType<typeof inspectRow> | null = null;
   const maxHeaderScan = Math.min(12, nonEmptyRows.length);
-  for (let r = 0; r < maxHeaderScan; r += 1) {
-    const candidate = findHeaderInRow(nonEmptyRows[r]);
-    if (candidate.score >= 2 && (!bestHeader || candidate.score > bestHeader.score)) {
-      headerRowIdx = r;
-      bestHeader = candidate;
+
+  for (let i = 0; i < maxHeaderScan; i += 1) {
+    const info = inspectRow(nonEmptyRows[i]);
+    if (info.score >= 2 && (!bestHeader || info.score > bestHeader.score)) {
+      headerIdx = i;
+      bestHeader = info;
     }
   }
-  if (headerRowIdx === -1) {
-    for (let r = 0; r < maxHeaderScan; r += 1) {
-      const candidate = findHeaderInRow(nonEmptyRows[r]);
-      if ((candidate.hasName || candidate.hasPhone) && !candidate.looksLikeDataPhone) {
-        headerRowIdx = r;
-        bestHeader = candidate;
+
+  if (headerIdx === -1) {
+    for (let i = 0; i < maxHeaderScan; i += 1) {
+      const info = inspectRow(nonEmptyRows[i]);
+      if ((info.hasName || info.hasPhone) && !info.looksLikeDataPhone) {
+        headerIdx = i;
+        bestHeader = info;
         break;
       }
     }
   }
 
-  const findCol = bestHeader
-    ? bestHeader.findCol
-    : (_keywords: string[]) => -1;
+  const findCol = bestHeader ? bestHeader.findCol : () => -1;
 
-  const colGroup = findCol(['lista', 'grupo', 'anfitrion']);
-  const colOrder = findCol(['n°', 'orden', 'no.']);
-  let colPhone = findCol([
+  const groupIdx = findCol(['lista', 'grupo', 'anfitrion']);
+  const orderIdx = findCol(['n°', 'orden', 'no.']);
+  let phoneIdx = findCol([
     'telefono',
     'celular',
     'whatsapp',
@@ -292,118 +326,138 @@ export function parseGuestsFromRows(rows: string[][], defaultGroup = ''): Guest[
     'contacto',
     'cel',
   ]);
-  if (colPhone === -1) {
-    const numeroIdx = findCol(['numero']);
-    if (numeroIdx !== -1) {
-      const sampleStart = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
-      const hasPhoneDigits = nonEmptyRows
+  if (phoneIdx === -1) {
+    const numCol = findCol(['numero']);
+    if (numCol !== -1) {
+      const sampleStart = headerIdx === -1 ? 0 : headerIdx + 1;
+      const sampleHasPhones = nonEmptyRows
         .slice(sampleStart, sampleStart + 10)
         .some((r) => {
-          const digits = String(r[numeroIdx] ?? '').replace(/\D/g, '');
+          const digits = String(r[numCol] ?? '').replace(/\D/g, '');
           return digits.length >= 7 && digits.length <= 15;
         });
-      if (hasPhoneDigits) {
-        colPhone = numeroIdx;
-      }
+      if (sampleHasPhones) phoneIdx = numCol;
     }
   }
 
-  let colName = findCol(['nombre', 'invitado', 'encargado', 'familia', 'persona']);
-  const colAdults = findCol(['adulto']);
-  const colTotal = findCol(['cantidad', 'total']);
-  const colKids = findCol(['ninos', 'nino']);
-  const colBoys = findCol(['baron', 'varon', 'nino (v)']);
-  const colGirls = findCol(['hembra', 'nina']);
-  const colStatus = findCol(['estado', 'confirmo', 'confirmacion', 'status', 'notas']);
+  let nameIdx = findCol([
+    'nombre',
+    'invitado',
+    'encargado',
+    'familia',
+    'persona',
+  ]);
+  const adultsIdx = findCol(['adulto']);
+  const totalIdx = findCol(['cantidad', 'total']);
+  const kidsIdx = findCol(['ninos', 'nino']);
+  const boysIdx = findCol(['baron', 'varon', 'nino (v)']);
+  const girlsIdx = findCol(['hembra', 'nina']);
+  const statusIdx = findCol([
+    'estado',
+    'confirmo',
+    'confirmacion',
+    'status',
+    'notas',
+  ]);
 
-  const startIndex = headerRowIdx !== -1 ? headerRowIdx + 1 : 0;
+  const startIdx = headerIdx === -1 ? 0 : headerIdx + 1;
 
-  // Auto-detect phone column if header is missing or unnamed (e.g., blank column D or extra column)
-  if (colPhone === -1) {
-    const phoneHits = new Map<number, number>();
-    const excludedCols = new Set(
-      [colName, colAdults, colTotal, colKids, colBoys, colGirls].filter((idx) => idx !== -1),
+  if (phoneIdx === -1) {
+    const colPhoneHits = new Map<number, number>();
+    const reservedCols = new Set(
+      [nameIdx, adultsIdx, totalIdx, kidsIdx, boysIdx, girlsIdx].filter(
+        (c) => c !== -1
+      )
     );
-    for (let i = startIndex; i < nonEmptyRows.length; i += 1) {
-      const row = nonEmptyRows[i];
-      for (let c = 0; c < row.length; c += 1) {
-        if (excludedCols.has(c)) continue;
-        const digits = String(row[c] ?? '').replace(/\D/g, '');
+    for (let i = startIdx; i < nonEmptyRows.length; i += 1) {
+      const r = nonEmptyRows[i];
+      for (let c = 0; c < r.length; c += 1) {
+        if (reservedCols.has(c)) continue;
+        const digits = String(r[c] ?? '').replace(/\D/g, '');
         if (digits.length >= 7 && digits.length <= 15) {
-          phoneHits.set(c, (phoneHits.get(c) || 0) + 1);
+          colPhoneHits.set(c, (colPhoneHits.get(c) || 0) + 1);
         }
       }
     }
     let bestCol = -1;
-    let bestCount = 0;
-    for (const [colIdx, count] of phoneHits.entries()) {
-      if (count > bestCount) {
-        bestCount = count;
-        bestCol = colIdx;
+    let bestHits = 0;
+    for (const [col, hits] of colPhoneHits.entries()) {
+      if (hits > bestHits) {
+        bestHits = hits;
+        bestCol = col;
       }
     }
-    if (bestCount >= 1) {
-      colPhone = bestCol;
+    if (bestHits >= 1) {
+      phoneIdx = bestCol;
     }
   }
 
-  // Auto-detect name column if header was missing
-  if (colName === -1) {
-    const sampleRows = nonEmptyRows.slice(startIndex, startIndex + 12);
-    const col4HasText = sampleRows.some((r) => /[a-zA-ZÀ-ÿ]{2,}/.test(String(r[4] ?? '')));
-    if (col4HasText) {
-      colName = 4;
+  if (nameIdx === -1) {
+    const sampleRows = nonEmptyRows.slice(startIdx, startIdx + 12);
+    const col3LooksLikeName = sampleRows.some((r) =>
+      /[a-zA-ZÀ-ÿ]{2,}/.test(String(r[3] ?? ''))
+    );
+    if (col3LooksLikeName) {
+      nameIdx = 3;
     } else {
-      const excluded = new Set(
-        [colPhone, colAdults, colTotal, colKids, colBoys, colGirls, colOrder].filter(
-          (idx) => idx !== -1,
-        ),
+      const reservedCols = new Set(
+        [
+          phoneIdx,
+          adultsIdx,
+          totalIdx,
+          kidsIdx,
+          boysIdx,
+          girlsIdx,
+          orderIdx,
+        ].filter((c) => c !== -1)
       );
-      let bestTextCol = -1;
-      let bestTextScore = 0;
+      let bestNameCol = -1;
+      let bestTextHits = 0;
       const maxCols = sampleRows.reduce((m, r) => Math.max(m, r.length), 0);
       for (let c = 0; c < maxCols; c += 1) {
-        if (excluded.has(c)) continue;
-        let score = 0;
+        if (reservedCols.has(c)) continue;
+        let hits = 0;
         for (const r of sampleRows) {
           const val = String(r[c] ?? '').trim();
           const digits = val.replace(/\D/g, '');
           if (/[a-zA-ZÀ-ÿ]{2,}/.test(val) && digits.length < 7) {
-            score += 1;
+            hits += 1;
           }
         }
-        if (score > bestTextScore) {
-          bestTextScore = score;
-          bestTextCol = c;
+        if (hits > bestTextHits) {
+          bestTextHits = hits;
+          bestNameCol = c;
         }
       }
-      colName = bestTextCol !== -1 ? bestTextCol : 0;
+      nameIdx = bestNameCol !== -1 ? bestNameCol : 0;
     }
   }
 
   const guests: Guest[] = [];
 
-  for (let i = startIndex; i < nonEmptyRows.length; i += 1) {
-    const cells = nonEmptyRows[i].map((c) => String(c ?? '').trim());
-    const joinedLower = normalizeText(cells.join(' '));
-
+  for (let i = startIdx; i < nonEmptyRows.length; i += 1) {
+    const cols = nonEmptyRows[i].map((c) => String(c ?? '').trim());
+    const joinedNorm = normalizeSearchText(cols.join(' '));
     if (
-      !joinedLower ||
-      joinedLower.includes('total por ninos') ||
-      /^total\b/.test(joinedLower) ||
-      joinedLower.includes('total general') ||
-      joinedLower.includes('total confirmados')
+      !joinedNorm ||
+      joinedNorm.includes('total por ninos') ||
+      /^total\b/.test(joinedNorm) ||
+      joinedNorm.includes('total general') ||
+      joinedNorm.includes('total confirmados')
     ) {
       continue;
     }
 
-    const rawName = (cells[colName] || '').trim();
-    const normRawName = normalizeText(rawName);
-    if (!rawName) {
-      // If a continuation row has only extra phone numbers (no name), append them to the previous guest
-      if (guests.length > 0 && colPhone !== -1 && cells[colPhone]) {
-        const extraPhone = formatPhoneDisplay(cells[colPhone]);
-        if (extraPhone && !guests[guests.length - 1].phone.includes(extraPhone)) {
+    const name = (cols[nameIdx] || '').trim();
+    const normName = normalizeSearchText(name);
+
+    if (!name) {
+      if (guests.length > 0 && phoneIdx !== -1 && cols[phoneIdx]) {
+        const extraPhone = formatPhoneDisplay(cols[phoneIdx]);
+        if (
+          extraPhone &&
+          !guests[guests.length - 1].phone.includes(extraPhone)
+        ) {
           guests[guests.length - 1].phone = guests[guests.length - 1].phone
             ? `${guests[guests.length - 1].phone} / ${extraPhone}`
             : extraPhone;
@@ -411,195 +465,225 @@ export function parseGuestsFromRows(rows: string[][], defaultGroup = ''): Guest[
       }
       continue;
     }
+
     if (
-      normRawName.startsWith('total') ||
-      normRawName === 'nombres' ||
-      normRawName === 'nombre' ||
-      normRawName === 'invitado'
+      normName.startsWith('total') ||
+      normName === 'nombres' ||
+      normName === 'nombre' ||
+      normName === 'invitado' ||
+      /^\d+$/.test(name)
     ) {
       continue;
     }
-    // Skip rows where the "name" cell is actually just a row number
-    if (/^\d+$/.test(rawName)) {
-      continue;
-    }
 
-    const groupIdx = colGroup !== -1 ? colGroup : 1;
+    const groupCol = groupIdx !== -1 ? groupIdx : 1;
     const rawGroup =
-      colGroup !== -1 || cells.length > 4
-        ? (cells[groupIdx] || '').trim()
+      groupIdx !== -1 || cols.length > 4
+        ? (cols[groupCol] || '').trim()
         : defaultGroup;
-    const orderIdx = colOrder !== -1 ? colOrder : 2;
-    const orderNumber = colOrder !== -1 || cells.length > 4 ? (cells[orderIdx] || '').trim() : '';
 
-    let rawPhone = colPhone !== -1 ? cells[colPhone] || '' : '';
+    const orderCol = orderIdx !== -1 ? orderIdx : 2;
+    const orderNumber =
+      orderIdx !== -1 || cols.length > 4 ? (cols[orderCol] || '').trim() : '';
+
+    let rawPhone = phoneIdx !== -1 ? cols[phoneIdx] || '' : '';
     if (!rawPhone) {
-      const excludedForPhone = new Set(
-        [colName, colAdults, colTotal, colKids, colBoys, colGirls, colGroup, colOrder].filter(
-          (idx) => idx !== -1,
-        ),
+      const reservedCols = new Set(
+        [
+          nameIdx,
+          adultsIdx,
+          totalIdx,
+          kidsIdx,
+          boysIdx,
+          girlsIdx,
+          groupIdx,
+          orderIdx,
+        ].filter((c) => c !== -1)
       );
-      const fallbackIdx = cells.findIndex((val, idx) => {
-        if (excludedForPhone.has(idx)) return false;
+      const fallbackPhoneCol = cols.findIndex((val, idx) => {
+        if (reservedCols.has(idx)) return false;
         const digits = val.replace(/\D/g, '');
         return digits.length >= 7 && digits.length <= 15;
       });
-      if (fallbackIdx !== -1) {
-        rawPhone = cells[fallbackIdx];
+      if (fallbackPhoneCol !== -1) {
+        rawPhone = cols[fallbackPhoneCol];
       }
     }
 
-    const boysIdx = colBoys !== -1 ? colBoys : 7;
-    const girlsIdx = colGirls !== -1 ? colGirls : 8;
-    const kidsIdx = colKids !== -1 ? colKids : 6;
-    const totalIdx = colTotal !== -1 ? colTotal : 5;
-    const statusIdx = colStatus !== -1 ? colStatus : 9;
+    const bIdx = boysIdx !== -1 ? boysIdx : 6;
+    const gIdx = girlsIdx !== -1 ? girlsIdx : 7;
+    const kIdx = kidsIdx !== -1 ? kidsIdx : 5;
+    const tIdx = totalIdx !== -1 ? totalIdx : 4;
+    const sIdx = statusIdx !== -1 ? statusIdx : 8;
 
-    const boys = parseIntSafe(cells[boysIdx]);
-    const girls = parseIntSafe(cells[girlsIdx]);
-    const kidsCell = parseIntSafe(cells[kidsIdx]);
-    const effectiveKids = Math.max(kidsCell, boys + girls);
+    const boys = parseNumber(cols[bIdx]);
+    const girls = parseNumber(cols[gIdx]);
+    const totalKidsCol = parseNumber(cols[kIdx]);
+
+    const effectiveKids = Math.max(totalKidsCol, boys + girls);
     const unspecifiedKids = Math.max(0, effectiveKids - (boys + girls));
 
     let adults = 0;
-    if (colAdults !== -1) {
-      adults = parseIntSafe(cells[colAdults]);
-    } else if (colTotal !== -1 || cells.length > 5) {
-      const totalCantidad = parseIntSafe(cells[totalIdx]);
-      adults = Math.max(0, totalCantidad - effectiveKids);
+    if (adultsIdx !== -1) {
+      adults = parseNumber(cols[adultsIdx]);
+    } else if (totalIdx !== -1 || cols.length > 4) {
+      const rawTotal = parseNumber(cols[tIdx]);
+      adults = Math.max(0, rawTotal - effectiveKids);
     } else {
       adults = 1;
     }
 
-    const statusText = normalizeText(cells[statusIdx] || '');
-    const allNotes = normalizeText(cells.slice(Math.max(9, statusIdx)).join(' '));
+    const statusColText = normalizeSearchText(cols[sIdx] || '');
+    const trailingText = normalizeSearchText(
+      cols.slice(Math.max(8, sIdx)).join(' ')
+    );
+
     let status: Guest['status'] = 'pending';
     if (
-      statusText.includes('no asist') ||
-      statusText.includes('declin') ||
-      statusText.includes('cancel')
+      statusColText.includes('no asist') ||
+      statusColText.includes('declin') ||
+      statusColText.includes('cancel')
     ) {
       status = 'declined';
     } else if (
-      statusText.includes('confirmo') ||
-      statusText.includes('confirmado') ||
-      allNotes.includes('confirmo')
+      statusColText.includes('confirmo') ||
+      statusColText.includes('confirmado') ||
+      trailingText.includes('confirmo')
     ) {
       status = 'confirmed';
     }
 
     guests.push({
-      id: `guest-${i}-${normalizeText(rawName).replace(/[^a-z0-9]+/g, '-').slice(0, 20)}`,
+      id: `guest-${i}-${normalizeSearchText(name)
+        .replace(/[^a-z0-9]+/g, '-')
+        .slice(0, 20)}`,
       group: (rawGroup || defaultGroup || 'OTROS').toUpperCase(),
       orderNumber,
-      name: rawName,
+      name,
       phone: formatPhoneDisplay(rawPhone),
       adults,
       boys,
       girls,
       unspecifiedKids,
       status,
-      notes: (cells[statusIdx] || '').trim(),
+      notes: (cols[sIdx] || '').trim(),
     });
   }
 
   return guests;
 }
 
-export function mergeGuestsWithIncoming(
-  existing: Guest[],
-  incoming: Guest[],
-): { guests: Guest[]; matchedPhones: number; addedGuests: number } {
-  const result = existing.map((g) => ({ ...g }));
+export function mergeGuestsWithImported(
+  existingGuests: Guest[],
+  importedGuests: Guest[]
+): {
+  guests: Guest[];
+  matchedPhones: number;
+  addedGuests: number;
+} {
+  const result = existingGuests.map((g) => ({ ...g }));
   let matchedPhones = 0;
   let addedGuests = 0;
 
-  for (const inc of incoming) {
-    const incNormName = normalizeText(inc.name);
-    const incDigits = normalizePhone(inc.phone);
+  for (const incoming of importedGuests) {
+    const incomingNormName = normalizeSearchText(incoming.name);
+    const incomingPhone = normalizePhone(incoming.phone);
 
     let matchIdx = -1;
-    if (incDigits.length >= 7) {
-      matchIdx = result.findIndex((g) => normalizePhone(g.phone) === incDigits);
+    if (incomingPhone.length >= 7) {
+      matchIdx = result.findIndex(
+        (g) => normalizePhone(g.phone) === incomingPhone
+      );
     }
-    if (matchIdx === -1 && incNormName.length >= 2) {
-      matchIdx = result.findIndex((g) => normalizeText(g.name) === incNormName);
+    if (matchIdx === -1 && incomingNormName.length >= 2) {
+      matchIdx = result.findIndex(
+        (g) => normalizeSearchText(g.name) === incomingNormName
+      );
     }
 
     if (matchIdx !== -1) {
-      const cur = result[matchIdx];
-      const nextPhone = inc.phone || cur.phone;
-      if (inc.phone && normalizePhone(cur.phone) !== normalizePhone(inc.phone)) {
+      const current = result[matchIdx];
+      const nextPhone = incoming.phone || current.phone;
+      if (
+        incoming.phone &&
+        normalizePhone(current.phone) !== normalizePhone(incoming.phone)
+      ) {
         matchedPhones += 1;
       }
       result[matchIdx] = {
-        ...cur,
+        ...current,
         phone: nextPhone,
-        group: cur.group === 'OTROS' && inc.group !== 'OTROS' ? inc.group : cur.group,
-        orderNumber: cur.orderNumber || inc.orderNumber,
+        group:
+          current.group === 'OTROS' && incoming.group !== 'OTROS'
+            ? incoming.group
+            : current.group,
+        orderNumber: current.orderNumber || incoming.orderNumber,
       };
     } else {
       addedGuests += 1;
       result.push({
-        ...inc,
-        id: `${inc.id}-${addedGuests}`,
+        ...incoming,
+        id: `${incoming.id}-${addedGuests}`,
       });
     }
   }
 
-  return { guests: result, matchedPhones, addedGuests };
+  return {
+    guests: result,
+    matchedPhones,
+    addedGuests,
+  };
 }
 
-export function parseGuestsFromCsv(csvText: string): Guest[] {
-  const rawLines = csvText
+export function parseCsvToGuests(rawCsv: string): Guest[] {
+  const lines = rawCsv
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
-    .filter((line) => line.trim().length > 0);
+    .filter((l) => l.trim().length > 0);
+  if (lines.length === 0) return [];
 
-  if (rawLines.length === 0) return [];
-
-  const firstLine = rawLines[0];
+  const firstLine = lines[0];
   const commaCount = (firstLine.match(/,/g) || []).length;
   const semiCount = (firstLine.match(/;/g) || []).length;
   const delimiter = semiCount > commaCount ? ';' : ',';
 
-  const rows = rawLines.map((line) => splitCsvLine(line, delimiter));
+  const rows = lines.map((line) => splitDelimitedLine(line, delimiter));
   return parseGuestsFromRows(rows);
 }
 
-export const INITIAL_GUESTS: Guest[] = parseGuestsFromCsv(INITIAL_RAW_CSV);
+export const INITIAL_GUESTS: Guest[] = parseCsvToGuests(RAW_GUEST_CSV);
 
-export function getGuestTotal(guest: Guest): number {
-  return guest.adults + guest.boys + guest.girls + guest.unspecifiedKids;
+export function getGuestTotal(g: Guest): number {
+  return g.adults + g.boys + g.girls + g.unspecifiedKids;
 }
 
-export function getGuestKidsTotal(guest: Guest): number {
-  return guest.boys + guest.girls + guest.unspecifiedKids;
+export function getGuestKidsTotal(g: Guest): number {
+  return g.boys + g.girls + g.unspecifiedKids;
 }
 
-export function calculateTotals(guests: Guest[]): PartyTotals {
+export function calculatePartyTotals(guests: Guest[]): PartyTotals {
   return guests.reduce<PartyTotals>(
-    (acc, guest) => {
-      const guestTotal = getGuestTotal(guest);
+    (acc, g) => {
+      const total = getGuestTotal(g);
       acc.totalFamilies += 1;
-      if (guest.status === 'confirmed') acc.confirmedFamilies += 1;
-      else if (guest.status === 'declined') acc.declinedFamilies += 1;
+      if (g.status === 'confirmed') acc.confirmedFamilies += 1;
+      else if (g.status === 'declined') acc.declinedFamilies += 1;
       else acc.pendingFamilies += 1;
 
-      if (guest.status !== 'declined') {
-        acc.listedGuests += guestTotal;
-        acc.listedAdults += guest.adults;
-        acc.listedBoys += guest.boys;
-        acc.listedGirls += guest.girls;
-        acc.listedUnspecifiedKids += guest.unspecifiedKids;
+      if (g.status !== 'declined') {
+        acc.listedGuests += total;
+        acc.listedAdults += g.adults;
+        acc.listedBoys += g.boys;
+        acc.listedGirls += g.girls;
+        acc.listedUnspecifiedKids += g.unspecifiedKids;
       }
 
-      if (guest.status === 'confirmed') {
-        acc.confirmedGuests += guestTotal;
-        acc.confirmedAdults += guest.adults;
-        acc.confirmedBoys += guest.boys;
-        acc.confirmedGirls += guest.girls;
-        acc.confirmedUnspecifiedKids += guest.unspecifiedKids;
+      if (g.status === 'confirmed') {
+        acc.confirmedGuests += total;
+        acc.confirmedAdults += g.adults;
+        acc.confirmedBoys += g.boys;
+        acc.confirmedGirls += g.girls;
+        acc.confirmedUnspecifiedKids += g.unspecifiedKids;
       }
 
       return acc;
@@ -619,11 +703,11 @@ export function calculateTotals(guests: Guest[]): PartyTotals {
       confirmedBoys: 0,
       confirmedGirls: 0,
       confirmedUnspecifiedKids: 0,
-    },
+    }
   );
 }
 
-export function buildWhatsAppConfirmationMessage(guest: Guest): string {
+export function buildWhatsAppConfirmMessage(guest: Guest): string {
   const total = getGuestTotal(guest);
 
   if (guest.status === 'declined') {
@@ -634,58 +718,57 @@ export function buildWhatsAppConfirmationMessage(guest: Guest): string {
     ].join('\n');
   }
 
-  const breakdownParts: string[] = [
+  const parts: string[] = [
     `${guest.adults === 1 ? 'Adulto' : 'Adultos'}: ${guest.adults}`,
   ];
   if (guest.boys > 0) {
-    breakdownParts.push(`${guest.boys} : ${guest.boys === 1 ? 'Niño' : 'Niños'}`);
+    parts.push(`${guest.boys} : ${guest.boys === 1 ? 'Niño' : 'Niños'}`);
   }
   if (guest.girls > 0) {
-    breakdownParts.push(`${guest.girls} : ${guest.girls === 1 ? 'Niña' : 'Niñas'}`);
+    parts.push(`${guest.girls} : ${guest.girls === 1 ? 'Niña' : 'Niñas'}`);
   }
   if (guest.unspecifiedKids > 0) {
-    breakdownParts.push(
-      `${guest.unspecifiedKids} : ${guest.unspecifiedKids === 1 ? 'Niño/a' : 'Niños/as'}`,
+    parts.push(
+      `${guest.unspecifiedKids} : ${guest.unspecifiedKids === 1 ? 'Niño/a' : 'Niños/as'}`
     );
   }
 
   const lines = [
     `¡Hola! 😊 Confirmo mi asistencia al cumpleaños #3 de Fátima Belén, el 27 de diciembre a las 2:00 p. m.`,
     `Familia: ${guest.name}`,
-    breakdownParts.join(' | '),
+    parts.join(' | '),
     `Total de asistentes: ${total}`,
     `¡Gracias por la invitación! 🎂💕`,
   ];
 
-  if (guest.notes && !normalizeText(guest.notes).includes('confirmo')) {
+  if (
+    guest.notes &&
+    !normalizeSearchText(guest.notes).includes('confirmo')
+  ) {
     lines.push(`Mensaje: ${guest.notes}`);
   }
 
   return lines.join('\n');
 }
 
-export function buildWhatsAppUrl(guest: Guest): string {
-  const message = buildWhatsAppConfirmationMessage(guest);
-  return `https://wa.me/${WHATSAPP_E164}?text=${encodeURIComponent(message)}`;
+export function buildWhatsAppConfirmUrl(guest: Guest): string {
+  const message = buildWhatsAppConfirmMessage(guest);
+  return `https://wa.me/${HOST_WHATSAPP_E164}?text=${encodeURIComponent(message)}`;
 }
 
-export interface GuestPhoneTarget {
-  display: string;
-  e164: string;
-}
-
-export function extractPhoneTargets(rawPhone: string): GuestPhoneTarget[] {
-  if (!rawPhone || !rawPhone.trim()) return [];
-  const segments = rawPhone
+export function extractGuestPhoneTargets(
+  phoneField: string
+): { display: string; e164: string }[] {
+  if (!phoneField || !phoneField.trim()) return [];
+  const parts = phoneField
     .split(/[/,;|]+/)
-    .map((s) => s.trim())
+    .map((p) => p.trim())
     .filter(Boolean);
-
   const seen = new Set<string>();
-  const targets: GuestPhoneTarget[] = [];
+  const targets: { display: string; e164: string }[] = [];
 
-  for (const seg of segments) {
-    const rawDigits = seg.replace(/\D/g, '');
+  for (const part of parts) {
+    const rawDigits = part.replace(/\D/g, '');
     let e164 = '';
     if (rawDigits.startsWith('00503') && rawDigits.length >= 13) {
       e164 = rawDigits.slice(2);
@@ -702,16 +785,18 @@ export function extractPhoneTargets(rawPhone: string): GuestPhoneTarget[] {
     if (e164 && !seen.has(e164)) {
       seen.add(e164);
       targets.push({
-        display: formatPhoneDisplay(seg),
+        display: formatPhoneDisplay(part),
         e164,
       });
     }
   }
-
   return targets;
 }
 
-export function buildGuestInviteMessage(guest: Guest, inviteUrl: string): string {
+export function buildGuestDirectInviteMessage(
+  guest: Guest,
+  inviteUrl: string
+): string {
   return [
     `¡Hola, ${guest.name}! 🎉🎂`,
     `Te invitamos con mucho cariño a celebrar el cumpleaños #3 de *${EVENT_INFO.honoree}* 💕`,
@@ -728,27 +813,31 @@ export function buildGuestInviteMessage(guest: Guest, inviteUrl: string): string
   ].join('\n');
 }
 
-export function buildGuestInviteWhatsAppUrl(
+export function buildGuestDirectInviteUrl(
   guest: Guest,
-  phoneE164: string,
-  inviteUrl: string,
+  e164Phone: string,
+  inviteUrl: string
 ): string {
-  const message = buildGuestInviteMessage(guest, inviteUrl);
-  return `https://wa.me/${phoneE164}?text=${encodeURIComponent(message)}`;
+  const message = buildGuestDirectInviteMessage(guest, inviteUrl);
+  return `https://wa.me/${e164Phone}?text=${encodeURIComponent(message)}`;
 }
 
-export const PUBLIC_INVITE_URL = 'https://fatima.wasmer.app/?inv=3anos';
+export const PUBLIC_INVITE_SHARE_URL = 'https://fatima.wasmer.app/?inv=3anos';
 
 export function getPublicInviteUrl(): string {
-  if (typeof window === 'undefined') return PUBLIC_INVITE_URL;
+  if (typeof window === 'undefined') return PUBLIC_INVITE_SHARE_URL;
   const host = window.location.hostname;
-  if (host.startsWith('ais-dev-') || host === 'localhost' || host === '127.0.0.1') {
-    return PUBLIC_INVITE_URL;
+  if (
+    host.startsWith('ais-dev-') ||
+    host === 'localhost' ||
+    host === '127.0.0.1'
+  ) {
+    return PUBLIC_INVITE_SHARE_URL;
   }
   return `${window.location.origin}${window.location.pathname}?inv=3anos`;
 }
 
-export function buildShareInvitationText(inviteUrl: string): string {
+export function buildInviteShareText(inviteUrl: string): string {
   return [
     `¡Estás invitado al cumpleaños #3 de *Fátima Belén*!`,
     ``,
@@ -762,14 +851,20 @@ export function buildShareInvitationText(inviteUrl: string): string {
   ].join('\n');
 }
 
-export function buildShareInvitationWhatsAppUrl(inviteUrl: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(buildShareInvitationText(inviteUrl))}`;
+export function buildInviteShareWhatsAppUrl(inviteUrl: string): string {
+  const text = buildInviteShareText(inviteUrl);
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-export async function shareInvitationWithPoster(inviteUrl: string): Promise<'shared' | 'fallback'> {
-  const text = buildShareInvitationText(inviteUrl);
+export async function shareInvitationCardWithPoster(
+  inviteUrl: string
+): Promise<'shared' | 'fallback'> {
+  const text = buildInviteShareText(inviteUrl);
 
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function'
+  ) {
     try {
       const response = await fetch(EVENT_INFO.posterUrl);
       const blob = await response.blob();
@@ -777,7 +872,10 @@ export async function shareInvitationWithPoster(inviteUrl: string): Promise<'sha
         type: blob.type || 'image/png',
       });
 
-      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      if (
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
         await navigator.share({
           files: [file],
           title: 'Fátima Belén cumple 3 años · ¡Estás invitado!',
@@ -804,11 +902,14 @@ export async function shareInvitationWithPoster(inviteUrl: string): Promise<'sha
 
 export async function shareGuestInviteWithPoster(
   guest: Guest,
-  inviteUrl: string,
+  inviteUrl: string
 ): Promise<'shared' | 'fallback'> {
-  const text = buildGuestInviteMessage(guest, inviteUrl);
+  const text = buildGuestDirectInviteMessage(guest, inviteUrl);
 
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function'
+  ) {
     try {
       const response = await fetch(EVENT_INFO.posterUrl);
       const blob = await response.blob();
@@ -817,10 +918,13 @@ export async function shareGuestInviteWithPoster(
         `Invitacion_Fatima_Belen_${guest.name.replace(/[^a-zA-Z0-9]/g, '_')}.png`,
         {
           type: blob.type || 'image/png',
-        },
+        }
       );
 
-      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      if (
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] })
+      ) {
         await navigator.share({
           files: [file],
           title: `Invitación Fátima Belén - ${guest.name}`,
@@ -843,87 +947,4 @@ export async function shareGuestInviteWithPoster(
   }
 
   return 'fallback';
-}
-
-export function exportGuestsToCsv(guests: Guest[]): string {
-  const escapeCsv = (val: string | number) => {
-    const str = String(val ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
-  const headers = [
-    'GRUPO',
-    'ORDEN',
-    'TELEFONO',
-    'NOMBRES',
-    'CANTIDAD',
-    'ADULTOS',
-    'NINOS_TOTAL',
-    'BARON',
-    'HEMBRA',
-    'NINOS_SIN_ESPECIFICAR',
-    'ESTADO',
-  ];
-
-  const rows = guests.map((g) => {
-    const statusLabel =
-      g.status === 'confirmed'
-        ? 'ya confirmo'
-        : g.status === 'declined'
-          ? 'no asistira'
-          : 'pendiente';
-    return [
-      g.group,
-      g.orderNumber,
-      g.phone,
-      g.name,
-      getGuestTotal(g),
-      g.adults,
-      getGuestKidsTotal(g),
-      g.boys,
-      g.girls,
-      g.unspecifiedKids,
-      statusLabel,
-    ]
-      .map(escapeCsv)
-      .join(',');
-  });
-
-  const totals = calculateTotals(guests);
-  const summaryRow = [
-    '',
-    '',
-    '',
-    'TOTAL CONFIRMADOS',
-    totals.confirmedGuests,
-    totals.confirmedAdults,
-    totals.confirmedBoys + totals.confirmedGirls + totals.confirmedUnspecifiedKids,
-    totals.confirmedBoys,
-    totals.confirmedGirls,
-    totals.confirmedUnspecifiedKids,
-    `${totals.confirmedFamilies} familias`,
-  ]
-    .map(escapeCsv)
-    .join(',');
-
-  const allListedRow = [
-    '',
-    '',
-    '',
-    'TOTAL EN LISTA',
-    totals.listedGuests,
-    totals.listedAdults,
-    totals.listedBoys + totals.listedGirls + totals.listedUnspecifiedKids,
-    totals.listedBoys,
-    totals.listedGirls,
-    totals.listedUnspecifiedKids,
-    `${totals.totalFamilies} familias`,
-  ]
-    .map(escapeCsv)
-    .join(',');
-
-  return `\uFEFF${headers.join(',')}\n${rows.join('\n')}\n\n${summaryRow}\n${allListedRow}`;
 }

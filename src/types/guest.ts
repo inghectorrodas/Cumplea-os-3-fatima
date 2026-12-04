@@ -1,4 +1,4 @@
-export type ConfirmationStatus = 'confirmed' | 'pending' | 'declined';
+export type ConfirmationStatus = 'pending' | 'confirmed' | 'declined';
 
 export interface Guest {
   id: string;

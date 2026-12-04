@@ -1,342 +1,654 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { calculateTotals, EVENT_INFO, getGuestTotal } from '../data/initialGuests';
+import {
+  calculatePartyTotals,
+  EVENT_INFO,
+  getGuestKidsTotal,
+  getGuestTotal,
+  HOST_WHATSAPP_DISPLAY,
+} from '../data/initialGuests';
 import { Guest } from '../types/guest';
 
-type JsPdfWithAutoTable = jsPDF & {
-  lastAutoTable?: {
-    finalY: number;
-  };
-};
+function statusText(status: Guest['status']): string {
+  if (status === 'confirmed') return 'Confirmado';
+  if (status === 'declined') return 'No asiste';
+  return 'Pendiente';
+}
 
 export function generatePartyPdfReport(guests: Guest[]): void {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' }) as JsPdfWithAutoTable;
-  const totals = calculateTotals(guests);
-  const generatedDate = new Date().toLocaleString('es-SV', {
-    dateStyle: 'medium',
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'letter',
+  });
+
+  const totals = calculatePartyTotals(guests);
+  const nowStr = new Date().toLocaleString('es-SV', {
+    dateStyle: 'long',
     timeStyle: 'short',
   });
 
-  // Top Header Banner
-  doc.setFillColor(123, 79, 147); // Plum lavender from invitation art
-  doc.rect(0, 0, 216, 30, 'F');
+  // Header Banner
+  doc.setFillColor(123, 79, 147); // #7B4F93
+  doc.rect(0, 0, 216, 36, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17);
-  doc.text(`Reporte de Asistencia · ${EVENT_INFO.honoree} (${EVENT_INFO.age} años)`, 14, 13);
+  doc.setFontSize(18);
+  doc.text('Cumpleaños #3 de Fátima Belén · Reporte de Invitados', 14, 15);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text(`${EVENT_INFO.dateLabel} · ${EVENT_INFO.timeLabel} · ${EVENT_INFO.locationShort}`, 14, 20);
-  doc.text(`Generado: ${generatedDate}`, 14, 25.5);
+  doc.setFontSize(10);
+  doc.text(
+    `${EVENT_INFO.dateLabel} · ${EVENT_INFO.timeLabel} · ${EVENT_INFO.locationShort}`,
+    14,
+    22
+  );
+  doc.text(
+    `Generado: ${nowStr}   |   WhatsApp confirmación: ${HOST_WHATSAPP_DISPLAY}`,
+    14,
+    28
+  );
 
-  // Executive Summary Table
-  autoTable(doc, {
-    startY: 36,
-    head: [['Resumen General', 'Confirmados', 'Total en Lista']],
-    body: [
-      ['Familias / Invitaciones', String(totals.confirmedFamilies), String(totals.totalFamilies)],
-      ['Total Personas', String(totals.confirmedGuests), String(totals.listedGuests)],
-      ['Adultos (Plum)', String(totals.confirmedAdults), String(totals.listedAdults)],
-      ['Niños (Azul)', String(totals.confirmedBoys), String(totals.listedBoys)],
-      ['Niñas (Rosa)', String(totals.confirmedGirls), String(totals.listedGirls)],
-      [
-        'Niños sin género especificado',
-        String(totals.confirmedUnspecifiedKids),
-        String(totals.listedUnspecifiedKids),
-      ],
-    ],
-    theme: 'grid',
-    headStyles: { fillColor: [123, 79, 147], textColor: 255, fontStyle: 'bold', fontSize: 9.5 },
-    styles: { fontSize: 9, cellPadding: 2.5 },
-    columnStyles: {
-      0: { fontStyle: 'bold' },
-      1: { halign: 'center', fontStyle: 'bold', textColor: [21, 105, 66] },
-      2: { halign: 'center' },
-    },
-  });
-
-  // Section 1: Confirmed Guests with Phone & Manager/Guest Name
-  const confirmedGuests = guests.filter((g) => g.status === 'confirmed');
-  let nextY = (doc.lastAutoTable?.finalY ?? 85) + 10;
-
+  // Executive Summary Section
   doc.setTextColor(43, 27, 56);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text(`1. Invitados Confirmados (${confirmedGuests.length} familias)`, 14, nextY);
+  doc.text(
+    '1. Conteo General por Categoría (Confirmados vs. En Lista)',
+    14,
+    45
+  );
+
+  const confirmedKids =
+    totals.confirmedBoys +
+    totals.confirmedGirls +
+    totals.confirmedUnspecifiedKids;
+  const listedKids =
+    totals.listedBoys + totals.listedGirls + totals.listedUnspecifiedKids;
 
   autoTable(doc, {
-    startY: nextY + 3,
-    head: [['#', 'Encargado / Invitado', 'Lista', 'Teléfono que confirmó', 'Adultos', 'Niños', 'Niñas', 'Total']],
-    body:
-      confirmedGuests.length > 0
-        ? confirmedGuests.map((g, idx) => [
-            String(idx + 1),
-            g.name,
-            g.group,
-            g.phone || 'Sin teléfono',
-            String(g.adults),
-            String(g.boys),
-            String(g.girls),
-            String(getGuestTotal(g)),
-          ])
-        : [['-', 'Aún no hay confirmados', '-', '-', '0', '0', '0', '0']],
-    foot: [
+    startY: 49,
+    head: [
       [
-        '',
-        'TOTAL CONFIRMADOS',
-        '',
-        `${confirmedGuests.length} familias`,
-        String(totals.confirmedAdults),
-        String(totals.confirmedBoys),
-        String(totals.confirmedGirls),
-        String(totals.confirmedGuests),
+        'Categoría',
+        'Confirmados (Asistirán)',
+        'Total en Lista (Activos)',
+        'Detalle / Uso en Fiesta',
       ],
     ],
-    theme: 'striped',
-    headStyles: { fillColor: [30, 142, 90], textColor: 255, fontSize: 8.5 },
-    footStyles: { fillColor: [230, 246, 238], textColor: [20, 83, 53], fontStyle: 'bold', fontSize: 8.5 },
-    styles: { fontSize: 8.2, cellPadding: 2 },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 9 },
-      4: { halign: 'center', cellWidth: 16, fontStyle: 'bold', textColor: [107, 62, 140] }, // Adults Plum
-      5: { halign: 'center', cellWidth: 18, fontStyle: 'bold', textColor: [40, 129, 179] }, // Boys Blue
-      6: { halign: 'center', cellWidth: 18, fontStyle: 'bold', textColor: [214, 64, 134] }, // Girls Pink
-      7: { halign: 'center', fontStyle: 'bold', cellWidth: 14 },
+    body: [
+      [
+        'TOTAL GENERAL DE INVITADOS',
+        `${totals.confirmedGuests} personas`,
+        `${totals.listedGuests} personas`,
+        `${totals.confirmedFamilies} de ${totals.totalFamilies} familias confirmadas (${totals.pendingFamilies} pendientes)`,
+      ],
+      [
+        'Adultos (Color Morado)',
+        `${totals.confirmedAdults}`,
+        `${totals.listedAdults}`,
+        'Mesas, sillas y platos de adultos',
+      ],
+      [
+        'Niños (Color Azul)',
+        `${totals.confirmedBoys}`,
+        `${totals.listedBoys}`,
+        'Bolsas de regalo / dulceros para niño',
+      ],
+      [
+        'Niñas (Color Rosa)',
+        `${totals.confirmedGirls}`,
+        `${totals.listedGirls}`,
+        'Bolsas de regalo / dulceros para niña',
+      ],
+      [
+        'Niños/as por definir',
+        `${totals.confirmedUnspecifiedKids}`,
+        `${totals.listedUnspecifiedKids}`,
+        'Pendientes de especificar niño o niña',
+      ],
+      [
+        'TOTAL NIÑOS + NIÑAS',
+        `${confirmedKids}`,
+        `${listedKids}`,
+        'Total de sorpresas infantiles y piñata',
+      ],
+    ],
+    theme: 'grid',
+    headStyles: {
+      fillColor: [123, 79, 147],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 9.5,
+    },
+    bodyStyles: {
+      fontSize: 9,
+      textColor: [43, 27, 56],
+    },
+    didParseCell: (data) => {
+      if (data.section === 'body') {
+        if (data.row.index === 0 || data.row.index === 5) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor = [247, 240, 252];
+        } else if (data.row.index === 1) {
+          // Adultos -> Morado
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [107, 62, 140];
+          data.cell.styles.fillColor = [244, 235, 251];
+        } else if (data.row.index === 2) {
+          // Niños -> Azul
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [30, 110, 158];
+          data.cell.styles.fillColor = [232, 246, 254];
+        } else if (data.row.index === 3) {
+          // Niñas -> Rosa
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [194, 45, 116];
+          data.cell.styles.fillColor = [255, 240, 246];
+        }
+      }
     },
   });
 
-  // Section 2: Boys Breakdown (Niños)
-  const boysList = guests.filter((g) => g.status !== 'declined' && g.boys > 0);
-  nextY = (doc.lastAutoTable?.finalY ?? 140) + 10;
-  if (nextY > 235) {
-    doc.addPage();
-    nextY = 18;
-  }
+  // Group Breakdown Table
+  const afterSummaryY =
+    (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
+      .finalY + 9;
 
-  doc.setTextColor(40, 129, 179);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text(`2. Desglose de Niños — Confirmados: ${totals.confirmedBoys} / En lista: ${totals.listedBoys}`, 14, nextY);
+  doc.text('2. Resumen por Lista / Anfitrión', 14, afterSummaryY);
+
+  const groups = Array.from(new Set(guests.map((g) => g.group)));
+  const groupRows = groups.map((grp) => {
+    const grpGuests = guests.filter(
+      (g) => g.group === grp && g.status !== 'declined'
+    );
+    const confirmedGrp = grpGuests.filter((g) => g.status === 'confirmed');
+    const adults = grpGuests.reduce((s, g) => s + g.adults, 0);
+    const boys = grpGuests.reduce((s, g) => s + g.boys, 0);
+    const girls = grpGuests.reduce((s, g) => s + g.girls, 0);
+    const unspec = grpGuests.reduce((s, g) => s + g.unspecifiedKids, 0);
+    const total = grpGuests.reduce((s, g) => s + getGuestTotal(g), 0);
+    const confTotal = confirmedGrp.reduce((s, g) => s + getGuestTotal(g), 0);
+
+    return [
+      grp,
+      `${grpGuests.length}`,
+      `${adults}`,
+      `${boys}`,
+      `${girls}`,
+      `${unspec}`,
+      `${total}`,
+      `${confTotal}`,
+    ];
+  });
 
   autoTable(doc, {
-    startY: nextY + 3,
-    head: [['#', 'Encargado / Invitado', 'Lista', 'Teléfono', 'Estado', 'Niños (Azul)']],
-    body:
-      boysList.length > 0
-        ? boysList.map((g, idx) => [
-            String(idx + 1),
-            g.name,
-            g.group,
-            g.phone || 'Sin teléfono',
-            g.status === 'confirmed' ? 'Confirmado' : 'Pendiente',
-            String(g.boys),
-          ])
-        : [['-', 'No hay niños registrados', '-', '-', '-', '0']],
-    foot: [
+    startY: afterSummaryY + 4,
+    head: [
       [
-        '',
-        'TOTAL NIÑOS',
-        '',
-        '',
-        `Confirmados: ${totals.confirmedBoys}`,
-        String(totals.listedBoys),
+        'Lista',
+        'Familias',
+        'Adultos',
+        'Niños',
+        'Niñas',
+        'Sin esp.',
+        'Total Lista',
+        'Confirmados',
       ],
     ],
-    theme: 'striped',
-    headStyles: { fillColor: [40, 129, 179], textColor: 255, fontSize: 8.5 },
-    footStyles: { fillColor: [232, 246, 253], textColor: [20, 74, 107], fontStyle: 'bold', fontSize: 8.5 },
-    styles: { fontSize: 8.2, cellPadding: 2 },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 9 },
-      5: { halign: 'center', fontStyle: 'bold', textColor: [40, 129, 179], cellWidth: 28 },
+    body: groupRows,
+    theme: 'grid',
+    headStyles: {
+      fillColor: [214, 64, 134],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 9,
+    },
+    bodyStyles: {
+      fontSize: 8.5,
+      textColor: [43, 27, 56],
+    },
+    didParseCell: (data) => {
+      if (data.section === 'head') {
+        if (data.column.index === 2) data.cell.styles.fillColor = [107, 62, 140];
+        if (data.column.index === 3) data.cell.styles.fillColor = [40, 129, 179];
+        if (data.column.index === 4) data.cell.styles.fillColor = [214, 64, 134];
+      }
+      if (data.section === 'body') {
+        if (data.column.index === 2) {
+          data.cell.styles.textColor = [107, 62, 140];
+          data.cell.styles.fillColor = [248, 242, 253];
+          data.cell.styles.fontStyle = 'bold';
+        }
+        if (data.column.index === 3) {
+          data.cell.styles.textColor = [30, 110, 158];
+          data.cell.styles.fillColor = [238, 248, 254];
+          data.cell.styles.fontStyle = 'bold';
+        }
+        if (data.column.index === 4) {
+          data.cell.styles.textColor = [194, 45, 116];
+          data.cell.styles.fillColor = [255, 242, 248];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
     },
   });
 
-  // Section 3: Girls Breakdown (Niñas)
-  const girlsList = guests.filter((g) => g.status !== 'declined' && g.girls > 0);
-  nextY = (doc.lastAutoTable?.finalY ?? 180) + 10;
-  if (nextY > 235) {
-    doc.addPage();
-    nextY = 18;
-  }
+  // Detailed Guest Roster
+  const afterGroupsY =
+    (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
+      .finalY + 9;
 
-  doc.setTextColor(214, 64, 134);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text(`3. Desglose de Niñas — Confirmadas: ${totals.confirmedGirls} / En lista: ${totals.listedGirls}`, 14, nextY);
+  doc.text('3. Listado Detallado de Invitados', 14, afterGroupsY);
+
+  const guestRows = guests.map((g, index) => [
+    `${index + 1}`,
+    g.group,
+    g.name,
+    g.phone || '—',
+    `${g.adults}`,
+    `${g.boys}`,
+    `${g.girls}`,
+    `${getGuestKidsTotal(g)}`,
+    `${getGuestTotal(g)}`,
+    statusText(g.status),
+  ]);
 
   autoTable(doc, {
-    startY: nextY + 3,
-    head: [['#', 'Encargado / Invitado', 'Lista', 'Teléfono', 'Estado', 'Niñas (Rosa)']],
-    body:
-      girlsList.length > 0
-        ? girlsList.map((g, idx) => [
-            String(idx + 1),
-            g.name,
-            g.group,
-            g.phone || 'Sin teléfono',
-            g.status === 'confirmed' ? 'Confirmado' : 'Pendiente',
-            String(g.girls),
-          ])
-        : [['-', 'No hay niñas registradas', '-', '-', '-', '0']],
-    foot: [
+    startY: afterGroupsY + 4,
+    head: [
       [
-        '',
-        'TOTAL NIÑAS',
-        '',
-        '',
-        `Confirmadas: ${totals.confirmedGirls}`,
-        String(totals.listedGirls),
+        '#',
+        'Lista',
+        'Invitado / Familia',
+        'Teléfono',
+        'Adultos',
+        'Niños',
+        'Niñas',
+        'Tot. Niños',
+        'Total',
+        'Estado',
       ],
     ],
+    body: guestRows,
     theme: 'striped',
-    headStyles: { fillColor: [214, 64, 134], textColor: 255, fontSize: 8.5 },
-    footStyles: { fillColor: [253, 242, 247], textColor: [148, 30, 86], fontStyle: 'bold', fontSize: 8.5 },
-    styles: { fontSize: 8.2, cellPadding: 2 },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 9 },
-      5: { halign: 'center', fontStyle: 'bold', textColor: [214, 64, 134], cellWidth: 28 },
+    headStyles: {
+      fillColor: [123, 79, 147],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 8.5,
     },
-  });
-
-  // Section 4: Pending & Declined Guests
-  const otherGuests = guests.filter((g) => g.status !== 'confirmed');
-  if (otherGuests.length > 0) {
-    nextY = (doc.lastAutoTable?.finalY ?? 200) + 10;
-    if (nextY > 235) {
-      doc.addPage();
-      nextY = 18;
-    }
-
-    doc.setTextColor(75, 50, 97);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text(`4. Invitados Pendientes o No Asisten (${otherGuests.length} familias)`, 14, nextY);
-
-    autoTable(doc, {
-      startY: nextY + 3,
-      head: [['#', 'Encargado / Invitado', 'Lista', 'Teléfono', 'Adultos', 'Niños', 'Niñas', 'Estado']],
-      body: otherGuests.map((g, idx) => [
-        String(idx + 1),
-        g.name,
-        g.group,
-        g.phone || 'Sin teléfono',
-        String(g.adults),
-        String(g.boys),
-        String(g.girls),
-        g.status === 'declined' ? 'No asiste' : 'Pendiente',
-      ]),
-      theme: 'striped',
-      headStyles: { fillColor: [118, 100, 137], textColor: 255, fontSize: 8.2 },
-      styles: { fontSize: 8, cellPadding: 1.8 },
-      columnStyles: {
-        0: { halign: 'center', cellWidth: 9 },
-        4: { halign: 'center', cellWidth: 15, fontStyle: 'bold', textColor: [107, 62, 140] },
-        5: { halign: 'center', cellWidth: 17, fontStyle: 'bold', textColor: [40, 129, 179] },
-        6: { halign: 'center', cellWidth: 17, fontStyle: 'bold', textColor: [214, 64, 134] },
+    bodyStyles: {
+      fontSize: 8,
+      textColor: [43, 27, 56],
+    },
+    columnStyles: {
+      0: { cellWidth: 9, halign: 'center' },
+      1: { cellWidth: 22 },
+      2: { cellWidth: 46 },
+      3: { cellWidth: 26 },
+      4: {
+        cellWidth: 15,
+        halign: 'center',
+        textColor: [107, 62, 140],
+        fontStyle: 'bold',
       },
-    });
-  }
+      5: {
+        cellWidth: 14,
+        halign: 'center',
+        textColor: [30, 110, 158],
+        fontStyle: 'bold',
+      },
+      6: {
+        cellWidth: 14,
+        halign: 'center',
+        textColor: [194, 45, 116],
+        fontStyle: 'bold',
+      },
+      7: { cellWidth: 16, halign: 'center' },
+      8: { cellWidth: 13, halign: 'center', fontStyle: 'bold' },
+      9: { cellWidth: 20, halign: 'center' },
+    },
+    didParseCell: (data) => {
+      if (data.section === 'head') {
+        if (data.column.index === 4) data.cell.styles.fillColor = [107, 62, 140];
+        if (data.column.index === 5) data.cell.styles.fillColor = [40, 129, 179];
+        if (data.column.index === 6) data.cell.styles.fillColor = [214, 64, 134];
+      }
+      if (data.section === 'body') {
+        if (data.column.index === 4) {
+          data.cell.styles.fillColor = [246, 239, 252];
+        } else if (data.column.index === 5) {
+          data.cell.styles.fillColor = [235, 247, 254];
+        } else if (data.column.index === 6) {
+          data.cell.styles.fillColor = [255, 241, 247];
+        } else if (data.column.index === 9) {
+          const val = String(data.cell.raw);
+          if (val === 'Confirmado') {
+            data.cell.styles.textColor = [21, 128, 61];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (val === 'No asiste') {
+            data.cell.styles.textColor = [185, 28, 28];
+          }
+        }
+      }
+    },
+  });
 
   doc.save('Reporte_Cumpleanos_Fatima_Belen_3_Anos.pdf');
 }
 
+/**
+ * Reporte exclusivo de invitados CONFIRMADOS para el conteo de platos
+ * (Adultos + Niños + Niñas) y bolsas de regalo (Niños y Niñas), con
+ * disposición por color para Adultos (Morado), Niños (Azul) y Niñas (Rosa).
+ */
 export function generateConfirmedPlateReport(guests: Guest[]): void {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' }) as JsPdfWithAutoTable;
-  const totals = calculateTotals(guests);
-  const generatedDate = new Date().toLocaleString('es-SV', {
-    dateStyle: 'medium',
+  const confirmedGuests = guests.filter((g) => g.status === 'confirmed');
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'letter',
+  });
+
+  const nowStr = new Date().toLocaleString('es-SV', {
+    dateStyle: 'long',
     timeStyle: 'short',
   });
 
-  // Top Header Banner
-  doc.setFillColor(30, 142, 90); // Green theme for confirmed plates & gifts
-  doc.rect(0, 0, 216, 30, 'F');
+  const totalAdults = confirmedGuests.reduce((s, g) => s + g.adults, 0);
+  const totalBoys = confirmedGuests.reduce((s, g) => s + g.boys, 0);
+  const totalGirls = confirmedGuests.reduce((s, g) => s + g.girls, 0);
+  const totalUnspec = confirmedGuests.reduce(
+    (s, g) => s + g.unspecifiedKids,
+    0
+  );
+  const totalKids = totalBoys + totalGirls + totalUnspec;
+  const totalPlates = totalAdults + totalKids;
+
+  // Header Banner
+  doc.setFillColor(21, 105, 66); // Verde confirmación #156942
+  doc.rect(0, 0, 216, 36, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.text(`Conteo de Platos y Regalos (Confirmados) · ${EVENT_INFO.honoree} (${EVENT_INFO.age} años)`, 14, 13);
+  doc.setFontSize(17);
+  doc.text(
+    'Reporte de Confirmados · Conteo de Platos y Bolsas de Regalo',
+    14,
+    15
+  );
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text(`Solo invitados confirmados · ${EVENT_INFO.dateLabel} · ${EVENT_INFO.locationShort}`, 14, 20);
-  doc.text(`Generado: ${generatedDate}`, 14, 25.5);
+  doc.setFontSize(10);
+  doc.text(
+    `Cumpleaños #3 de ${EVENT_INFO.honoree} · ${EVENT_INFO.dateLabel} (${EVENT_INFO.timeLabel})`,
+    14,
+    22
+  );
+  doc.text(
+    `Generado: ${nowStr}   |   Familias confirmadas: ${confirmedGuests.length}`,
+    14,
+    28
+  );
 
-  // Summary Table for Plates and Gifts with Color Coding
-  autoTable(doc, {
-    startY: 36,
-    head: [['Categoría', 'Cantidad Confirmada', 'Uso / Propósito']],
-    body: [
-      ['Familias Confirmadas', String(totals.confirmedFamilies), 'Total de encargados que confirmaron'],
-      ['Adultos (Platos - Morado)', String(totals.confirmedAdults), 'Conteo exacto para platillos y asientos de adultos'],
-      ['Niños (Bolsas de Regalos Niño - Azul)', String(totals.confirmedBoys), 'Conteo exacto para dulceros y sorpresas de niño'],
-      ['Niñas (Bolsas de Regalos Niña - Rosa)', String(totals.confirmedGirls), 'Conteo exacto para dulceros y sorpresas de niña'],
-      [
-        'Total Asistentes Confirmados',
-        String(totals.confirmedGuests),
-        'Total general de personas confirmadas para la fiesta',
-      ],
-    ],
-    theme: 'grid',
-    headStyles: { fillColor: [30, 142, 90], textColor: 255, fontStyle: 'bold', fontSize: 9.5 },
-    styles: { fontSize: 9, cellPadding: 2.5 },
-    columnStyles: {
-      0: { fontStyle: 'bold' },
-      1: { halign: 'center', fontStyle: 'bold', textColor: [21, 105, 66] },
-    },
-  });
+  // Color Legend Pills
+  doc.setFillColor(244, 235, 251);
+  doc.roundedRect(14, 40, 58, 8, 2, 2, 'F');
+  doc.setTextColor(107, 62, 140);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.text(`ADULTOS (MORADO): ${totalAdults}`, 18, 45.3);
 
-  const confirmedGuests = guests.filter((g) => g.status === 'confirmed');
-  const nextY = (doc.lastAutoTable?.finalY ?? 85) + 10;
+  doc.setFillColor(232, 246, 254);
+  doc.roundedRect(76, 40, 58, 8, 2, 2, 'F');
+  doc.setTextColor(30, 110, 158);
+  doc.text(`NIÑOS (AZUL): ${totalBoys}`, 80, 45.3);
 
+  doc.setFillColor(255, 240, 246);
+  doc.roundedRect(138, 40, 64, 8, 2, 2, 'F');
+  doc.setTextColor(194, 45, 116);
+  doc.text(`NIÑAS (ROSA): ${totalGirls}`, 142, 45.3);
+
+  // 1. Resumen de Platos y Bolsas de Regalo (Solo Confirmados)
   doc.setTextColor(43, 27, 56);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
-  doc.text(`Detalle de Invitados Confirmados (${confirmedGuests.length} familias)`, 14, nextY);
+  doc.text(
+    '1. Resumen de Platos de Comida y Bolsas de Regalo (Solo Confirmados)',
+    14,
+    55
+  );
 
   autoTable(doc, {
-    startY: nextY + 3,
-    head: [['#', 'Encargado / Familia', 'Lista', 'Teléfono', 'Adultos (Platos)', 'Niños (Regalos)', 'Niñas (Regalos)', 'Total']],
-    body:
-      confirmedGuests.length > 0
-        ? confirmedGuests.map((g, idx) => [
-            String(idx + 1),
-            g.name,
-            g.group,
-            g.phone || 'Sin teléfono',
-            String(g.adults),
-            String(g.boys),
-            String(g.girls),
-            String(getGuestTotal(g)),
-          ])
-        : [['-', 'Aún no hay invitados confirmados', '-', '-', '0', '0', '0', '0']],
-    foot: [
+    startY: 59,
+    head: [
       [
-        '',
-        'TOTAL CONFIRMADOS',
-        '',
-        `${confirmedGuests.length} familias`,
-        String(totals.confirmedAdults),
-        String(totals.confirmedBoys),
-        String(totals.confirmedGirls),
-        String(totals.confirmedGuests),
+        'Concepto / Categoría por Color',
+        'Cantidad Confirmada',
+        'Uso para Organización del Evento',
       ],
     ],
-    theme: 'striped',
-    headStyles: { fillColor: [30, 142, 90], textColor: 255, fontSize: 8.5 },
-    footStyles: { fillColor: [230, 246, 238], textColor: [20, 83, 53], fontStyle: 'bold', fontSize: 8.5 },
-    styles: { fontSize: 8.2, cellPadding: 2.2 },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 9 },
-      4: { halign: 'center', fontStyle: 'bold', textColor: [107, 62, 140], cellWidth: 26 }, // Adults Plum
-      5: { halign: 'center', fontStyle: 'bold', textColor: [40, 129, 179], cellWidth: 26 }, // Boys Blue
-      6: { halign: 'center', fontStyle: 'bold', textColor: [214, 64, 134], cellWidth: 26 }, // Girls Pink
-      7: { halign: 'center', fontStyle: 'bold', cellWidth: 16 },
+    body: [
+      [
+        'TOTAL DE PLATOS A SERVIR (Adultos + Niños + Niñas)',
+        `${totalPlates} platos`,
+        `Total de personas confirmadas en ${confirmedGuests.length} familias`,
+      ],
+      [
+        'Platos para Adultos (Color Morado)',
+        `${totalAdults} platos`,
+        'Porciones y sillas para adultos confirmados',
+      ],
+      [
+        'Platos Infantiles (Niños + Niñas)',
+        `${totalKids} platos`,
+        'Porciones de comida y pastel para niños y niñas confirmados',
+      ],
+      [
+        'Bolsas de Regalo para NIÑOS (Color Azul)',
+        `${totalBoys} bolsas`,
+        'Dulceros / sorpresas exclusivas para niño',
+      ],
+      [
+        'Bolsas de Regalo para NIÑAS (Color Rosa)',
+        `${totalGirls} bolsas`,
+        'Dulceros / sorpresas exclusivas para niña',
+      ],
+      ...(totalUnspec > 0
+        ? [
+            [
+              'Bolsas de Regalo por definir (Niño/a)',
+              `${totalUnspec} bolsas`,
+              'Niños confirmados pendientes de especificar niño o niña',
+            ],
+          ]
+        : []),
+      [
+        'TOTAL BOLSAS DE REGALO (Niños + Niñas)',
+        `${totalKids} bolsas`,
+        'Total de bolsas de regalo infantiles a preparar',
+      ],
+    ],
+    theme: 'grid',
+    headStyles: {
+      fillColor: [21, 105, 66],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 9.5,
+    },
+    bodyStyles: {
+      fontSize: 9.5,
+      textColor: [43, 27, 56],
+    },
+    didParseCell: (data) => {
+      if (data.section === 'body') {
+        const label = String(data.row.raw?.[0] || '');
+        if (label.startsWith('TOTAL')) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fillColor = [235, 250, 242];
+          data.cell.styles.textColor = [20, 83, 53];
+        } else if (label.includes('Adultos')) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [107, 62, 140];
+          data.cell.styles.fillColor = [244, 235, 251];
+        } else if (label.includes('NIÑOS')) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [30, 110, 158];
+          data.cell.styles.fillColor = [232, 246, 254];
+        } else if (label.includes('NIÑAS')) {
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [194, 45, 116];
+          data.cell.styles.fillColor = [255, 240, 246];
+        }
+      }
     },
   });
 
-  doc.save('Reporte_Platos_y_Regalos_Confirmados_Fatima_Belen.pdf');
+  // 2. Lista de Invitados Confirmados
+  const afterSummaryY =
+    (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable
+      .finalY + 10;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text(
+    '2. Listado Exclusivo de Familias e Invitados Confirmados',
+    14,
+    afterSummaryY
+  );
+
+  if (confirmedGuests.length === 0) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(107, 88, 126);
+    doc.text(
+      'Aún no hay invitados marcados como "Confirmado". Cuando confirmen su asistencia aparecerán aquí.',
+      14,
+      afterSummaryY + 8
+    );
+  } else {
+    const confirmedRows = confirmedGuests.map((g, index) => [
+      `${index + 1}`,
+      g.group,
+      g.name,
+      g.phone || '—',
+      `${g.adults}`,
+      `${g.boys}`,
+      `${g.girls}`,
+      `${getGuestKidsTotal(g)}`,
+      `${getGuestTotal(g)}`,
+    ]);
+
+    confirmedRows.push([
+      '',
+      '',
+      'TOTALES CONFIRMADOS (PLATOS Y BOLSAS)',
+      '',
+      `${totalAdults}`,
+      `${totalBoys}`,
+      `${totalGirls}`,
+      `${totalKids}`,
+      `${totalPlates}`,
+    ]);
+
+    autoTable(doc, {
+      startY: afterSummaryY + 4,
+      head: [
+        [
+          '#',
+          'Lista',
+          'Familia / Invitado Confirmado',
+          'Teléfono',
+          'Adultos',
+          'Niños (Bolsas)',
+          'Niñas (Bolsas)',
+          'Total Bolsas',
+          'Total Platos',
+        ],
+      ],
+      body: confirmedRows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [123, 79, 147],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+      },
+      bodyStyles: {
+        fontSize: 8.5,
+        textColor: [43, 27, 56],
+      },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 22 },
+        2: { cellWidth: 50 },
+        3: { cellWidth: 26 },
+        4: {
+          cellWidth: 16,
+          halign: 'center',
+          textColor: [107, 62, 140],
+          fontStyle: 'bold',
+        },
+        5: {
+          cellWidth: 18,
+          halign: 'center',
+          textColor: [30, 110, 158],
+          fontStyle: 'bold',
+        },
+        6: {
+          cellWidth: 18,
+          halign: 'center',
+          textColor: [194, 45, 116],
+          fontStyle: 'bold',
+        },
+        7: { cellWidth: 16, halign: 'center', fontStyle: 'bold' },
+        8: { cellWidth: 16, halign: 'center', fontStyle: 'bold' },
+      },
+      didParseCell: (data) => {
+        if (data.section === 'head') {
+          if (data.column.index === 4) {
+            data.cell.styles.fillColor = [107, 62, 140];
+          } else if (data.column.index === 5) {
+            data.cell.styles.fillColor = [40, 129, 179];
+          } else if (data.column.index === 6) {
+            data.cell.styles.fillColor = [214, 64, 134];
+          }
+        }
+        if (data.section === 'body') {
+          if (data.row.index === confirmedRows.length - 1) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fillColor = [235, 250, 242];
+            data.cell.styles.textColor = [20, 83, 53];
+            if (data.column.index === 4) {
+              data.cell.styles.fillColor = [235, 220, 248];
+              data.cell.styles.textColor = [107, 62, 140];
+            } else if (data.column.index === 5) {
+              data.cell.styles.fillColor = [216, 239, 253];
+              data.cell.styles.textColor = [30, 110, 158];
+            } else if (data.column.index === 6) {
+              data.cell.styles.fillColor = [253, 224, 237];
+              data.cell.styles.textColor = [194, 45, 116];
+            }
+          } else {
+            if (data.column.index === 4) {
+              data.cell.styles.fillColor = [246, 239, 252];
+            } else if (data.column.index === 5) {
+              data.cell.styles.fillColor = [235, 247, 254];
+            } else if (data.column.index === 6) {
+              data.cell.styles.fillColor = [255, 241, 247];
+            }
+          }
+        }
+      },
+    });
+  }
+
+  doc.save('Reporte_Confirmados_Platos_y_Bolsas_Fatima_Belen.pdf');
 }

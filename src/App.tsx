@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
 import {
   Calendar,
   Check,
@@ -12,41 +10,73 @@ import {
   Share2,
   X,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GuestManager } from './components/GuestManager';
 import { IntroVideoOverlay } from './components/IntroVideoOverlay';
 import { InvitationHero } from './components/InvitationHero';
 import { RsvpSection } from './components/RsvpSection';
 import { PARTY_DECORATIONS } from './data/decorations';
 import {
-  buildShareInvitationWhatsAppUrl,
+  buildInviteShareWhatsAppUrl,
   EVENT_INFO,
   getPublicInviteUrl,
+  HOST_WHATSAPP_DISPLAY,
+  HOST_WHATSAPP_E164,
   INITIAL_GUESTS,
-  shareInvitationWithPoster,
-  WHATSAPP_DISPLAY,
-  WHATSAPP_E164,
+  normalizePhone,
+  normalizeSearchText,
+  phoneMatchesQuery,
+  shareInvitationCardWithPoster,
 } from './data/initialGuests';
+import {
+  FirestoreGuestDoc,
+  sanitizeGuestId,
+  subscribeToFirestoreGuests,
+  upsertGuestInFirestore,
+} from './lib/firebase';
 import { Guest } from './types/guest';
 
 const STORAGE_KEY = 'fatima_belen_3anos_guests_v2';
 const ADMIN_SESSION_KEY = 'fatima_belen_admin_unlocked';
 const ADMIN_PIN = '4760';
 
-function loadSavedGuests(): Guest[] {
+function mergeWithInitialConfirmations(stored: Guest[]): Guest[] {
+  const initialConfirmedMap = new Map<string, Guest>();
+  for (const ig of INITIAL_GUESTS) {
+    if (ig.status === 'confirmed' || ig.status === 'declined') {
+      initialConfirmedMap.set(ig.id, ig);
+    }
+  }
+
+  return stored.map((g) => {
+    const initConf = initialConfirmedMap.get(g.id);
+    if (initConf && g.status === 'pending') {
+      return {
+        ...g,
+        status: initConf.status,
+        notes: initConf.notes || g.notes,
+      };
+    }
+    return g;
+  });
+}
+
+function loadGuestsFromStorage(): Guest[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_GUESTS;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      return mergeWithInitialConfirmations(parsed);
     }
   } catch {
-    // Fallback to initial Excel list if localStorage is unavailable
+    // Fallback to initial guests
   }
   return INITIAL_GUESTS;
 }
 
-function loadAdminSession(): boolean {
+function isSessionAdminUnlocked(): boolean {
   try {
     return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
   } catch {
@@ -54,51 +84,198 @@ function loadAdminSession(): boolean {
   }
 }
 
-export default function App() {
-  const [guests, setGuests] = useState<Guest[]>(loadSavedGuests);
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(loadAdminSession);
-  const [viewMode, setViewMode] = useState<'invitation' | 'admin'>(() => {
-    if (typeof window !== 'undefined') {
-      const wantsAdmin =
-        window.location.search.includes('admin') || window.location.hash === '#admin';
-      if (wantsAdmin && loadAdminSession()) {
-        return 'admin';
-      }
-    }
-    return 'invitation';
-  });
+function mergeCloudDocsIntoGuests(
+  currentGuests: Guest[],
+  cloudDocs: FirestoreGuestDoc[]
+): Guest[] {
+  if (cloudDocs.length === 0) return currentGuests;
 
-  const [posterModalOpen, setPosterModalOpen] = useState(false);
-  const [adminLoginOpen, setAdminLoginOpen] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const wantsAdmin =
-        window.location.search.includes('admin') || window.location.hash === '#admin';
-      return wantsAdmin && !loadAdminSession();
+  const deletedIds = new Set<string>();
+  const cloudById = new Map<string, FirestoreGuestDoc>();
+
+  for (const doc of cloudDocs) {
+    const safeId = sanitizeGuestId(doc.id);
+    if (doc.deleted) {
+      deletedIds.add(safeId);
+      deletedIds.add(doc.id);
+    } else {
+      cloudById.set(safeId, doc);
+      cloudById.set(doc.id, doc);
     }
-    return false;
-  });
+  }
+
+  const matchedCloudIds = new Set<string>();
+
+  const updatedList = currentGuests
+    .filter(
+      (g) => !deletedIds.has(g.id) && !deletedIds.has(sanitizeGuestId(g.id))
+    )
+    .map((g) => {
+      const safeId = sanitizeGuestId(g.id);
+      let cloudMatch = cloudById.get(g.id) || cloudById.get(safeId);
+
+      // Fallback match by same phone + name if ID differed
+      if (!cloudMatch) {
+        const gDigits = normalizePhone(g.phone || '');
+        const gNormName = normalizeSearchText(g.name);
+        for (const doc of cloudDocs) {
+          if (doc.deleted) continue;
+          const docSafeId = sanitizeGuestId(doc.id);
+          if (matchedCloudIds.has(docSafeId)) continue;
+          const docDigits = normalizePhone(doc.phone || '');
+          const samePhone =
+            gDigits.length >= 7 &&
+            docDigits.length >= 7 &&
+            phoneMatchesQuery(g.phone, docDigits);
+          const sameName =
+            gNormName.length >= 2 &&
+            normalizeSearchText(doc.name) === gNormName;
+
+          if (
+            (samePhone && sameName) ||
+            (sameName &&
+              (doc.status === 'confirmed' || doc.status === 'declined'))
+          ) {
+            cloudMatch = doc;
+            break;
+          }
+        }
+      }
+
+      if (cloudMatch) {
+        matchedCloudIds.add(sanitizeGuestId(cloudMatch.id));
+        matchedCloudIds.add(cloudMatch.id);
+        return {
+          ...g,
+          group: cloudMatch.group || g.group,
+          orderNumber: cloudMatch.orderNumber ?? g.orderNumber,
+          name: cloudMatch.name || g.name,
+          phone: cloudMatch.phone ?? g.phone,
+          adults: cloudMatch.adults,
+          boys: cloudMatch.boys,
+          girls: cloudMatch.girls,
+          unspecifiedKids: cloudMatch.unspecifiedKids,
+          status: cloudMatch.status,
+          notes: cloudMatch.notes ?? g.notes,
+          confirmedAt: cloudMatch.confirmedAt ?? g.confirmedAt,
+        };
+      }
+
+      return g;
+    });
+
+  // Prepend any brand-new cloud guests (e.g. registered via web form on another phone)
+  const newFromCloud: Guest[] = [];
+  for (const doc of cloudDocs) {
+    if (doc.deleted) continue;
+    const safeId = sanitizeGuestId(doc.id);
+    if (!matchedCloudIds.has(safeId) && !matchedCloudIds.has(doc.id)) {
+      matchedCloudIds.add(safeId);
+      newFromCloud.push({
+        id: doc.id,
+        group: doc.group,
+        orderNumber: doc.orderNumber,
+        name: doc.name,
+        phone: doc.phone,
+        adults: doc.adults,
+        boys: doc.boys,
+        girls: doc.girls,
+        unspecifiedKids: doc.unspecifiedKids,
+        status: doc.status,
+        notes: doc.notes,
+        confirmedAt: doc.confirmedAt,
+      });
+    }
+  }
+
+  return [...newFromCloud, ...updatedList];
+}
+
+export default function App() {
+  const [guests, setGuests] = useState<Guest[]>(loadGuestsFromStorage);
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(
+    isSessionAdminUnlocked
+  );
+  const [activeTab, setActiveTab] = useState<'invitation' | 'admin'>(() =>
+    typeof window !== 'undefined' &&
+    (window.location.search.includes('admin') ||
+      window.location.hash === '#admin') &&
+    isSessionAdminUnlocked()
+      ? 'admin'
+      : 'invitation'
+  );
+  const [showPosterModal, setShowPosterModal] = useState(false);
+  const [showPinModal, setShowPinModal] = useState<boolean>(() =>
+    typeof window !== 'undefined' &&
+    (window.location.search.includes('admin') ||
+      window.location.hash === '#admin') &&
+    !isSessionAdminUnlocked()
+  );
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [copiedAddress, setCopiedAddress] = useState(false);
-  const [showIntro, setShowIntro] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const wantsAdmin =
-        window.location.search.includes('admin') || window.location.hash === '#admin';
-      return !wantsAdmin;
-    }
-    return true;
-  });
+  const [showIntroOverlay, setShowIntroOverlay] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? !(
+          window.location.search.includes('admin') ||
+          window.location.hash === '#admin'
+        )
+      : true
+  );
+
+  const hasSyncedInitialConfirmedRef = useRef(false);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(guests));
     } catch {
-      // Ignore storage quota issues
+      // Ignore storage quota errors
     }
   }, [guests]);
 
-  const persistAdminGuests = async (nextGuests: Guest[]) => {
+  // Real-time Firebase Firestore synchronization across all guest & admin devices
+  useEffect(() => {
+    const unsubscribe = subscribeToFirestoreGuests((cloudDocs) => {
+      setGuests((prev) => {
+        const merged = mergeCloudDocsIntoGuests(prev, cloudDocs);
+
+        // One-time push of any locally confirmed guests that are not yet in Firestore
+        if (!hasSyncedInitialConfirmedRef.current) {
+          hasSyncedInitialConfirmedRef.current = true;
+          const cloudConfirmedIds = new Set(
+            cloudDocs
+              .filter(
+                (d) =>
+                  !d.deleted &&
+                  (d.status === 'confirmed' || d.status === 'declined')
+              )
+              .map((d) => sanitizeGuestId(d.id))
+          );
+
+          const toPush = merged
+            .filter(
+              (g) =>
+                (g.status === 'confirmed' || g.status === 'declined') &&
+                !cloudConfirmedIds.has(sanitizeGuestId(g.id))
+            )
+            .slice(0, 10);
+
+          for (const g of toPush) {
+            upsertGuestInFirestore(g).catch(() => {});
+          }
+        }
+
+        return merged;
+      });
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  const syncGuestsToServer = async (list: Guest[]) => {
     try {
       await fetch('/api/guests', {
         method: 'PUT',
@@ -106,93 +283,104 @@ export default function App() {
           'Content-Type': 'application/json',
           'x-admin-pin': ADMIN_PIN,
         },
-        body: JSON.stringify({ guests: nextGuests }),
+        body: JSON.stringify({ guests: list }),
       });
     } catch {
-      // Ignore offline/network errors; localStorage already holds the backup
+      // Ignore network errors on static hosting
     }
   };
 
-  useEffect(() => {
-    if (!isAdminUnlocked) return;
-    let active = true;
-    fetch('/api/guests', {
-      headers: { 'x-admin-pin': ADMIN_PIN },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { initialized?: boolean; guests?: Guest[] | null } | null) => {
-        if (!active || !data) return;
-        if (data.initialized && Array.isArray(data.guests) && data.guests.length > 0) {
-          setGuests(data.guests);
-        } else if (
-          data.initialized === false &&
-          guests.some((g) => g.phone.trim().length > 0)
-        ) {
-          void persistAdminGuests(guests);
-        }
-      })
-      .catch(() => {
-        // Ignore if backend route is unreachable
-      });
-    return () => {
-      active = false;
-    };
-  }, [isAdminUnlocked, viewMode]);
-
   const handleConfirmGuest = (updatedGuest: Guest, isNew: boolean) => {
-    setGuests((prev) => {
-      const next = isNew
-        ? [updatedGuest, ...prev]
-        : prev.map((g) => (g.id === updatedGuest.id ? updatedGuest : g));
+    let resolvedGuestToSync: Guest = updatedGuest;
 
-      void fetch('/api/guests/confirm', {
+    setGuests((prev) => {
+      const cleanDigits = normalizePhone(updatedGuest.phone || '');
+      let next: Guest[];
+
+      if (isNew) {
+        next = [updatedGuest, ...prev];
+      } else {
+        let matched = false;
+        next = prev.map((g) => {
+          if (
+            g.id === updatedGuest.id ||
+            (cleanDigits.length >= 7 &&
+              phoneMatchesQuery(g.phone, cleanDigits) &&
+              normalizeSearchText(g.name) ===
+                normalizeSearchText(updatedGuest.name))
+          ) {
+            matched = true;
+            resolvedGuestToSync = { ...g, ...updatedGuest, id: g.id };
+            return resolvedGuestToSync;
+          }
+          return g;
+        });
+        if (!matched) {
+          next = [updatedGuest, ...prev];
+        }
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+
+      fetch('/api/guests/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          guest: updatedGuest,
+          guest: resolvedGuestToSync,
           isNew,
           seedGuests: prev,
         }),
-      }).catch(() => {
-        // Local state/storage remains updated even if offline
-      });
+      }).catch(() => {});
 
       return next;
     });
+
+    // Save immediately to Firebase Firestore so Admin sees "Confirmado" in real time across devices
+    upsertGuestInFirestore(resolvedGuestToSync).catch(() => {});
   };
 
-  const handleUpdateGuest = (updatedGuest: Guest) => {
+  const handleUpdateGuest = (updated: Guest) => {
     setGuests((prev) => {
-      const next = prev.map((g) => (g.id === updatedGuest.id ? updatedGuest : g));
-      void persistAdminGuests(next);
+      const next = prev.map((g) => (g.id === updated.id ? updated : g));
+      syncGuestsToServer(next);
       return next;
     });
+    upsertGuestInFirestore(updated).catch(() => {});
   };
 
   const handleAddGuest = (newGuest: Guest) => {
     setGuests((prev) => {
       const next = [newGuest, ...prev];
-      void persistAdminGuests(next);
+      syncGuestsToServer(next);
       return next;
     });
+    upsertGuestInFirestore(newGuest).catch(() => {});
   };
 
-  const handleDeleteGuest = (guestId: string) => {
+  const handleDeleteGuest = (id: string) => {
+    const target = guests.find((g) => g.id === id);
     setGuests((prev) => {
-      const next = prev.filter((g) => g.id !== guestId);
-      void persistAdminGuests(next);
+      const next = prev.filter((g) => g.id !== id);
+      syncGuestsToServer(next);
       return next;
     });
+    if (target) {
+      upsertGuestInFirestore(target, true).catch(() => {});
+    }
   };
 
   const handleImportGuests = (imported: Guest[]) => {
     setGuests(imported);
-    void persistAdminGuests(imported);
+    syncGuestsToServer(imported);
   };
 
   const handleResetGuests = () => {
     setGuests(INITIAL_GUESTS);
-    void persistAdminGuests(INITIAL_GUESTS);
+    syncGuestsToServer(INITIAL_GUESTS);
   };
 
   const scrollToSection = (id: string) => {
@@ -204,26 +392,26 @@ export default function App() {
 
   const handleOpenAdmin = () => {
     if (isAdminUnlocked) {
-      setViewMode('admin');
+      setActiveTab('admin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
+    } else {
+      setPinInput('');
+      setPinError('');
+      setShowPinModal(true);
     }
-    setPinInput('');
-    setPinError('');
-    setAdminLoginOpen(true);
   };
 
-  const handleAdminLoginSubmit = (e: React.FormEvent) => {
+  const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (pinInput.trim() === ADMIN_PIN) {
       setIsAdminUnlocked(true);
       try {
         sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
       } catch {
-        // Ignore sessionStorage restrictions
+        // Ignore
       }
-      setAdminLoginOpen(false);
-      setViewMode('admin');
+      setShowPinModal(false);
+      setActiveTab('admin');
       setPinInput('');
       setPinError('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -234,7 +422,7 @@ export default function App() {
 
   const handleLockAdmin = () => {
     setIsAdminUnlocked(false);
-    setViewMode('invitation');
+    setActiveTab('invitation');
     try {
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
     } catch {
@@ -246,54 +434,18 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const cleanInviteUrl = getPublicInviteUrl();
-
-  const handleCopyGuestLink = async () => {
-    try {
-      await navigator.clipboard.writeText(cleanInviteUrl);
-      setCopiedInviteLink(true);
-      setTimeout(() => setCopiedInviteLink(false), 2500);
-    } catch {
-      setCopiedInviteLink(false);
-    }
-  };
-
-  const handleShareInvitation = async () => {
-    const result = await shareInvitationWithPoster(cleanInviteUrl);
-    if (result === 'fallback') {
-      const link = document.createElement('a');
-      link.href = buildShareInvitationWhatsAppUrl(cleanInviteUrl);
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
-  };
-
-  const handleCopyAddress = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        `${EVENT_INFO.locationDetail}\nGoogle Maps: ${EVENT_INFO.mapsUrl}`,
-      );
-      setCopiedAddress(true);
-      setTimeout(() => setCopiedAddress(false), 2500);
-    } catch {
-      setCopiedAddress(false);
-    }
-  };
+  const publicInviteUrl = getPublicInviteUrl();
 
   return (
     <div className="min-h-screen bg-[#6B3F85] text-[#2B1B38]">
-      {/* Top Bar: cleanly separated between Public Invitation vs. Admin Mode */}
       <header
         className={`sticky top-0 z-40 border-b backdrop-blur-sm ${
-          viewMode === 'invitation'
+          activeTab === 'invitation'
             ? 'border-white/15 bg-[#5B3273]/95 text-white'
             : 'border-[#E5D9F0] bg-white/95 text-[#2B1B38]'
         }`}
       >
-        {viewMode === 'invitation' ? (
+        {activeTab === 'invitation' ? (
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-2.5 sm:gap-6 sm:px-6 sm:py-3.5 lg:gap-8 lg:px-8">
             <a
               href="#invitacion"
@@ -334,7 +486,8 @@ export default function App() {
               >
                 <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
-                  Confirmar<span className="hidden min-[380px]:inline"> Asistencia</span>
+                  Confirmar
+                  <span className="hidden min-[380px]:inline"> Asistencia</span>
                 </span>
               </button>
             </div>
@@ -351,7 +504,7 @@ export default function App() {
             >
               <button
                 type="button"
-                onClick={() => setViewMode('invitation')}
+                onClick={() => setActiveTab('invitation')}
                 className="hover:text-[#7B4F93] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Ver invitación pública
@@ -368,7 +521,15 @@ export default function App() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleCopyGuestLink}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(publicInviteUrl);
+                    setCopiedInviteLink(true);
+                    setTimeout(() => setCopiedInviteLink(false), 2500);
+                  } catch {
+                    setCopiedInviteLink(false);
+                  }
+                }}
                 className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-[#7B4F93] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#663E7C] whitespace-nowrap shrink-0 sm:min-h-[40px] sm:px-4 cursor-pointer"
               >
                 {copiedInviteLink ? (
@@ -389,102 +550,96 @@ export default function App() {
       </header>
 
       <AnimatePresence>
-        {showIntro && viewMode === 'invitation' && (
-          <IntroVideoOverlay onComplete={() => setShowIntro(false)} />
+        {showIntroOverlay && activeTab === 'invitation' && (
+          <IntroVideoOverlay onComplete={() => setShowIntroOverlay(false)} />
         )}
       </AnimatePresence>
 
-      {viewMode === 'invitation' ? (
+      {activeTab === 'invitation' ? (
         <main>
           <InvitationHero
             onStartRsvp={() => scrollToSection('confirmar')}
-            onOpenPoster={() => setPosterModalOpen(true)}
-            onReplayIntro={() => setShowIntro(true)}
+            onOpenPoster={() => setShowPosterModal(true)}
+            onReplayIntro={() => setShowIntroOverlay(true)}
           />
 
           <RsvpSection guests={guests} onConfirmGuest={handleConfirmGuest} />
 
-          {/* Colorful Party Details & Venue Section */}
           <section
             id="detalles"
-            className="relative overflow-hidden border-t border-white/15 bg-gradient-to-b from-[#5E3577] to-[#522B69] py-14 text-white md:py-20"
+            className="relative overflow-hidden border-t border-white/15 bg-gradient-to-b from-[#5E3577] to-[#4E2966] py-14 text-white sm:py-16"
           >
-            {/* Decorative clouds, balloons, and star clusters */}
             <img
-              src={PARTY_DECORATIONS.cloudLeft}
+              src={PARTY_DECORATIONS.rainbowKawaii}
               alt=""
               aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute -left-14 bottom-6 z-0 w-36 select-none opacity-45 sm:w-44 md:-left-8 md:w-52"
+              className="pointer-events-none absolute top-4 right-4 w-20 opacity-90 sm:w-32"
             />
             <img
-              src={PARTY_DECORATIONS.cloudRight}
+              src={PARTY_DECORATIONS.starsBlueOrange}
               alt=""
               aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none absolute -right-14 top-8 z-0 w-36 select-none opacity-45 sm:w-44 md:-right-8 md:w-52"
-            />
-            <img
-              src={PARTY_DECORATIONS.balloonCoral}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none hidden xl:block absolute left-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
-            />
-            <img
-              src={PARTY_DECORATIONS.balloonYellow}
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="pointer-events-none hidden xl:block absolute right-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+              className="pointer-events-none absolute bottom-6 left-4 w-12 opacity-85 sm:w-16"
             />
 
             <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-                <div className="mx-auto w-full max-w-2xl text-center lg:col-span-7 lg:max-w-none">
-                  <div className="inline-flex items-center justify-center gap-2.5">
-                    <img
-                      src={PARTY_DECORATIONS.starsBlueOrange}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      className="h-auto w-7 select-none"
-                    />
-                    <p className="text-xs font-semibold text-[#FCE878]">
-                      Detalles de la celebración
-                    </p>
-                    <img
-                      src={PARTY_DECORATIONS.starsLilacGreen}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      className="h-auto w-7 select-none"
-                    />
-                  </div>
-                  <h2
-                    className="mx-auto mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl"
-                    style={{ textWrap: 'balance' }}
-                  >
-                    Te esperamos en Ereguayquín, Usulután
+                <div className="text-center lg:col-span-7">
+                  <span className="inline-flex rounded-full bg-[#FCE878] px-3.5 py-1 text-xs font-bold tracking-wide text-[#3D224F]">
+                    Ubicación y Horario
+                  </span>
+                  <h2 className="font-display mt-2 text-2xl font-extrabold text-white sm:text-3xl">
+                    ¿Dónde y cuándo celebramos?
                   </h2>
-                  <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-[#EFE3FA]">
-                    Habrá pastel, piñata, música, juegos y sorpresas para niños y niñas. Tu confirmación nos ayuda a tener todo listo para recibirte con alegría.
+                  <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#F1E6FA] sm:text-base">
+                    La fiesta de cumpleaños número 3 de{' '}
+                    <strong className="font-semibold text-white">
+                      {EVENT_INFO.honoree}
+                    </strong>{' '}
+                    será en{' '}
+                    <strong className="font-semibold text-[#FCE878]">
+                      Ereguayquín
+                    </strong>
+                    , después de la cancha de fútbol de las Paolas. Habrá
+                    almuerzo, pastel, piñata, dulceros y sorpresas para todos
+                    los niños y niñas.
                   </p>
 
                   <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="flex flex-col items-center rounded-2xl border border-[#F49AC1]/60 bg-[#FFF0F6] p-4 text-center text-[#2B1B38]">
-                      <Calendar className="h-5 w-5 text-[#D64086]" aria-hidden="true" />
-                      <div className="mt-3 text-xs font-semibold text-[#7E3459]">Día</div>
-                      <div className="mt-0.5 text-sm font-bold">27 de diciembre</div>
+                    <div className="flex flex-col items-center rounded-2xl border border-[#F49AC1]/60 bg-[#FFEBF4] p-4 text-center text-[#2B1B38]">
+                      <Calendar
+                        className="h-5 w-5 text-[#B4236B]"
+                        aria-hidden="true"
+                      />
+                      <div className="mt-3 text-xs font-semibold text-[#7E3459]">
+                        Día
+                      </div>
+                      <div className="mt-0.5 text-sm font-bold">
+                        Domingo 27 de diciembre
+                      </div>
                     </div>
+
                     <div className="flex flex-col items-center rounded-2xl border border-[#8CD3F5]/70 bg-[#E8F6FE] p-4 text-center text-[#17394D]">
-                      <Clock className="h-5 w-5 text-[#1E6E9E]" aria-hidden="true" />
-                      <div className="mt-3 text-xs font-semibold text-[#2A5E7E]">Hora</div>
-                      <div className="mt-0.5 text-sm font-bold">Desde las 2:00 PM</div>
+                      <Clock
+                        className="h-5 w-5 text-[#1E6E9E]"
+                        aria-hidden="true"
+                      />
+                      <div className="mt-3 text-xs font-semibold text-[#2A5E7E]">
+                        Hora
+                      </div>
+                      <div className="mt-0.5 text-sm font-bold">
+                        Desde las 2:00 PM
+                      </div>
                     </div>
+
                     <div className="flex flex-col items-center rounded-2xl border border-[#FCE878] bg-[#FFF8DC] p-4 text-center text-[#2B1B38]">
-                      <MapPin className="h-5 w-5 text-[#946800]" aria-hidden="true" />
-                      <div className="mt-3 text-xs font-semibold text-[#7A590C]">Lugar</div>
+                      <MapPin
+                        className="h-5 w-5 text-[#946800]"
+                        aria-hidden="true"
+                      />
+                      <div className="mt-3 text-xs font-semibold text-[#7A590C]">
+                        Lugar
+                      </div>
                       <div className="mt-0.5 text-sm font-bold">
                         Después de la cancha de fútbol de las Paolas
                       </div>
@@ -498,18 +653,34 @@ export default function App() {
                       rel="noopener noreferrer"
                       className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FCE878] px-4 py-2 text-xs font-bold text-[#2B1B38] shadow-xs transition-colors hover:bg-[#F7DC52]"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <ExternalLink
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                      />
                       Abrir en Google Maps
                     </a>
 
                     <button
                       type="button"
-                      onClick={handleCopyAddress}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(
+                            `${EVENT_INFO.locationDetail}\nGoogle Maps: ${EVENT_INFO.mapsUrl}`
+                          );
+                          setCopiedAddress(true);
+                          setTimeout(() => setCopiedAddress(false), 2500);
+                        } catch {
+                          setCopiedAddress(false);
+                        }
+                      }}
                       className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
                     >
                       {copiedAddress ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-[#B3DF67]" aria-hidden="true" />
+                          <Check
+                            className="h-3.5 w-3.5 text-[#B3DF67]"
+                            aria-hidden="true"
+                          />
                           Dirección copiada
                         </>
                       ) : (
@@ -522,7 +693,20 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={handleShareInvitation}
+                      onClick={async () => {
+                        const result =
+                          await shareInvitationCardWithPoster(publicInviteUrl);
+                        if (result === 'fallback') {
+                          const link = document.createElement('a');
+                          link.href =
+                            buildInviteShareWhatsAppUrl(publicInviteUrl);
+                          link.target = '_blank';
+                          link.rel = 'noopener noreferrer';
+                          document.body.appendChild(link);
+                          link.click();
+                          document.body.removeChild(link);
+                        }
+                      }}
                       className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#1E8E5A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#177348] cursor-pointer"
                     >
                       <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -535,7 +719,7 @@ export default function App() {
                   <div className="overflow-hidden rounded-[2rem] border-2 border-[#FCE878]/75 bg-[#FFF9FD] p-4 text-[#2B1B38] shadow-xl">
                     <button
                       type="button"
-                      onClick={() => setPosterModalOpen(true)}
+                      onClick={() => setShowPosterModal(true)}
                       className="group relative block w-full overflow-hidden rounded-2xl bg-[#7B4F93] cursor-pointer"
                       aria-label="Ampliar tarjeta de invitación"
                     >
@@ -547,10 +731,12 @@ export default function App() {
                       />
                     </button>
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-3 px-1 text-center text-xs text-[#524063]">
-                      <span className="font-medium">Tarjeta oficial · Fátima Belén cumple 3</span>
+                      <span className="font-medium">
+                        Tarjeta oficial · Fátima Belén cumple 3
+                      </span>
                       <button
                         type="button"
-                        onClick={() => setPosterModalOpen(true)}
+                        onClick={() => setShowPosterModal(true)}
                         className="font-semibold text-[#D64086] hover:underline cursor-pointer"
                       >
                         Ampliar
@@ -577,7 +763,7 @@ export default function App() {
 
       <footer
         className={`border-t py-8 ${
-          viewMode === 'invitation'
+          activeTab === 'invitation'
             ? 'border-white/15 bg-[#46235A] text-[#E6D6F2]'
             : 'border-[#E5D9F0] bg-white text-[#6B587E]'
         }`}
@@ -586,36 +772,44 @@ export default function App() {
           <div>
             <span
               className={`font-display text-sm font-bold ${
-                viewMode === 'invitation' ? 'text-white' : 'text-[#2B1B38]'
+                activeTab === 'invitation' ? 'text-white' : 'text-[#2B1B38]'
               }`}
             >
               Cumpleaños #3 de Fátima Belén
             </span>
-            <span className="mx-2" aria-hidden="true">·</span>
+            <span className="mx-2" aria-hidden="true">
+              ·
+            </span>
             <span>27 de diciembre, 2:00 PM · Ereguayquín, Usulután</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-5">
             <a
-              href={`https://wa.me/${WHATSAPP_E164}`}
+              href={`https://wa.me/${HOST_WHATSAPP_E164}`}
               target="_blank"
               rel="noopener noreferrer"
               className={`font-semibold hover:underline ${
-                viewMode === 'invitation' ? 'text-[#89F0BC]' : 'text-[#1E8E5A]'
+                activeTab === 'invitation'
+                  ? 'text-[#89F0BC]'
+                  : 'text-[#1E8E5A]'
               }`}
             >
-              WhatsApp: {WHATSAPP_DISPLAY}
+              WhatsApp: {HOST_WHATSAPP_DISPLAY}
             </a>
             <button
               type="button"
-              onClick={viewMode === 'admin' ? () => setViewMode('invitation') : handleOpenAdmin}
+              onClick={
+                activeTab === 'admin'
+                  ? () => setActiveTab('invitation')
+                  : handleOpenAdmin
+              }
               className={`inline-flex items-center gap-1.5 text-xs cursor-pointer ${
-                viewMode === 'invitation'
+                activeTab === 'invitation'
                   ? 'text-[#D6BEEA] hover:text-white'
                   : 'text-[#8A789D] hover:text-[#4B3261]'
               }`}
             >
               <Lock className="h-3 w-3" aria-hidden="true" />
-              {viewMode === 'admin'
+              {activeTab === 'admin'
                 ? 'Volver a invitación'
                 : isAdminUnlocked
                   ? 'Panel administrador'
@@ -625,14 +819,13 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Admin PIN Modal */}
-      {adminLoginOpen && (
+      {showPinModal && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Acceso de administrador"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1027]/75 p-4 backdrop-blur-xs"
-          onClick={() => setAdminLoginOpen(false)}
+          onClick={() => setShowPinModal(false)}
         >
           <div
             className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-3xl border border-[#E5D9F0] bg-white p-6 shadow-xl"
@@ -644,7 +837,7 @@ export default function App() {
               </h3>
               <button
                 type="button"
-                onClick={() => setAdminLoginOpen(false)}
+                onClick={() => setShowPinModal(false)}
                 aria-label="Cerrar ventana"
                 className="flex h-8 w-8 items-center justify-center rounded-full text-[#6B587E] hover:bg-[#F3EBF9] cursor-pointer"
               >
@@ -652,11 +845,15 @@ export default function App() {
               </button>
             </div>
             <p className="mt-2 text-sm text-[#524063]">
-              Ingresa la clave para ver la lista completa de invitados, teléfonos, el conteo general y descargar el reporte PDF.
+              Ingresa la clave para ver la lista completa de invitados,
+              teléfonos, el conteo general y descargar los reportes PDF.
             </p>
-            <form onSubmit={handleAdminLoginSubmit} className="mt-4 space-y-4">
+            <form onSubmit={handlePinSubmit} className="mt-4 space-y-4">
               <div>
-                <label htmlFor="admin-pin" className="block text-xs font-semibold text-[#4B3261]">
+                <label
+                  htmlFor="admin-pin"
+                  className="block text-xs font-semibold text-[#4B3261]"
+                >
                   Clave de acceso (PIN)
                 </label>
                 <input
@@ -673,7 +870,10 @@ export default function App() {
                   className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#DFD2EC] bg-[#FAF7FC] px-3.5 py-2 font-mono text-base tracking-widest text-[#2B1B38] focus:border-[#7B4F93] focus:bg-white focus:outline-none"
                 />
                 {pinError && (
-                  <p role="alert" className="mt-2 text-xs font-medium text-[#B42348]">
+                  <p
+                    role="alert"
+                    className="mt-2 text-xs font-medium text-[#B42348]"
+                  >
                     {pinError}
                   </p>
                 )}
@@ -681,7 +881,7 @@ export default function App() {
               <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setAdminLoginOpen(false)}
+                  onClick={() => setShowPinModal(false)}
                   className="min-h-[40px] rounded-xl px-4 py-2 text-xs font-semibold text-[#524063] hover:bg-[#F3EBF9] cursor-pointer"
                 >
                   Cancelar
@@ -698,14 +898,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Invitation Poster Lightbox Modal */}
-      {posterModalOpen && (
+      {showPosterModal && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Tarjeta de invitación de Fátima Belén"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D1027]/80 p-4 backdrop-blur-xs"
-          onClick={() => setPosterModalOpen(false)}
+          onClick={() => setShowPosterModal(false)}
         >
           <div
             className="relative flex max-h-[92dvh] max-w-lg items-center justify-center overflow-hidden rounded-3xl border border-white/25 bg-[#7B4F93] p-2 shadow-xl"
@@ -713,7 +912,7 @@ export default function App() {
           >
             <button
               type="button"
-              onClick={() => setPosterModalOpen(false)}
+              onClick={() => setShowPosterModal(false)}
               aria-label="Cerrar tarjeta"
               className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#2B1B38] shadow-md hover:bg-white cursor-pointer"
             >

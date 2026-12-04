@@ -1,0 +1,120 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidGuestRecord(data, guestId) {
+      return data.keys().hasAll([
+          'id',
+          'eventId',
+          'group',
+          'orderNumber',
+          'name',
+          'phone',
+          'adults',
+          'boys',
+          'girls',
+          'unspecifiedKids',
+          'status'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'eventId',
+          'group',
+          'orderNumber',
+          'name',
+          'phone',
+          'adults',
+          'boys',
+          'girls',
+          'unspecifiedKids',
+          'status',
+          'notes',
+          'confirmedAt',
+          'deleted'
+        ]) &&
+        data.id is string &&
+        data.id.size() >= 1 &&
+        data.id.size() <= 128 &&
+        data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.id == guestId &&
+        data.eventId is string &&
+        data.eventId.size() == 18 &&
+        data.eventId == 'fatima-belen-3anos' &&
+        data.group is string &&
+        data.group.size() >= 1 &&
+        data.group.size() <= 60 &&
+        data.orderNumber is string &&
+        data.orderNumber.size() <= 20 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 140 &&
+        data.phone is string &&
+        data.phone.size() <= 120 &&
+        data.adults is int &&
+        data.adults >= 0 &&
+        data.adults <= 50 &&
+        data.boys is int &&
+        data.boys >= 0 &&
+        data.boys <= 50 &&
+        data.girls is int &&
+        data.girls >= 0 &&
+        data.girls <= 50 &&
+        data.unspecifiedKids is int &&
+        data.unspecifiedKids >= 0 &&
+        data.unspecifiedKids <= 50 &&
+        data.status is string &&
+        data.status.size() >= 7 &&
+        data.status.size() <= 9 &&
+        (data.status == 'pending' || data.status == 'confirmed' || data.status == 'declined') &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        (!('confirmedAt' in data) || (data.confirmedAt is string && data.confirmedAt.size() <= 64)) &&
+        (!('deleted' in data) || (data.deleted is bool));
+    }
+
+    match /test/{testId} {
+      allow get: if isValidId(testId);
+    }
+
+    match /guests/{guestId} {
+      allow get: if isValidId(guestId);
+      allow list: if existing().eventId == 'fatima-belen-3anos';
+      allow create: if isValidId(guestId) && isValidGuestRecord(incoming(), guestId);
+      allow update: if (
+        isValidId(guestId) &&
+        isValidGuestRecord(incoming(), guestId) &&
+        incoming().id == existing().id &&
+        incoming().eventId == existing().eventId &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'group',
+          'orderNumber',
+          'name',
+          'phone',
+          'adults',
+          'boys',
+          'girls',
+          'unspecifiedKids',
+          'status',
+          'notes',
+          'confirmedAt',
+          'deleted'
+        ])
+      );
+    }
+  }
+}

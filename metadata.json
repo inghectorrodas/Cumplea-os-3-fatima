@@ -1,6 +1,8 @@
 {
-  "name": "Cumpleaños Fátima Belén · 3 Años",
-  "description": "Invitación interactiva y confirmación de asistencia por teléfono y WhatsApp para los 3 años de Fátima Belén en Ereguayquín, Usulután.",
+  "name": "Fátima Belén cumple 3 años · Invitación",
+  "description": "Invitación interactiva y confirmación de asistencia para el cumpleaños número 3 de Fátima Belén (Domingo 27 de diciembre, 2:00 PM en Ereguayquín).",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

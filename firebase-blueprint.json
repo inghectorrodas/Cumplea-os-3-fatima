@@ -1,0 +1,109 @@
+{
+  "entities": {
+    "GuestRecord": {
+      "title": "GuestRecord",
+      "description": "Represents an invited family or guest record and their RSVP confirmation state for Fátima Belén's 3rd birthday.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique guest identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "description": "Fixed event identifier scoping queries to Fátima Belén's 3rd birthday",
+          "enum": ["fatima-belen-3anos"],
+          "minLength": 18,
+          "maxLength": 18
+        },
+        "group": {
+          "type": "string",
+          "description": "Host list or group name (e.g., HECTOR, ELIA, MARELIN, NIÑA JESUS, MI MAMA)",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "orderNumber": {
+          "type": "string",
+          "description": "Display order number within the group",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the guest or family",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "phone": {
+          "type": "string",
+          "description": "WhatsApp phone number(s) of the guest",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "adults": {
+          "type": "integer",
+          "description": "Budgeted or confirmed number of adults"
+        },
+        "boys": {
+          "type": "integer",
+          "description": "Budgeted or confirmed number of boys"
+        },
+        "girls": {
+          "type": "integer",
+          "description": "Budgeted or confirmed number of girls"
+        },
+        "unspecifiedKids": {
+          "type": "integer",
+          "description": "Number of kids whose gender is not yet specified"
+        },
+        "status": {
+          "type": "string",
+          "description": "RSVP confirmation status",
+          "enum": ["pending", "confirmed", "declined"],
+          "minLength": 7,
+          "maxLength": 9
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional birthday greeting or note from the guest",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "confirmedAt": {
+          "type": "string",
+          "description": "ISO timestamp when the guest confirmed or declined",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Flag indicating if the admin deleted this guest record"
+        }
+      },
+      "required": [
+        "id",
+        "eventId",
+        "group",
+        "orderNumber",
+        "name",
+        "phone",
+        "adults",
+        "boys",
+        "girls",
+        "unspecifiedKids",
+        "status"
+      ]
+    }
+  },
+  "firestore": {
+    "/guests/{guestId}": {
+      "schema": {
+        "$ref": "#/entities/GuestRecord"
+      },
+      "description": "Stores real-time guest RSVP confirmations and admin roster updates for Fátima Belén's 3rd birthday."
+    }
+  }
+}

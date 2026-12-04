@@ -21,4 +21,4 @@ export const PARTY_DECORATIONS = {
     '/assets/aistudio/Invitaci_n_de_cumplea_os_-_Alegre_y_colorida_20261204_102134_0000_ddb1fd8e.png',
   balloonGreen:
     '/assets/aistudio/Invitaci_n_de_cumplea_os_-_Alegre_y_colorida_20261204_102152_0000_eb34229a.png',
-} as const;
+};
