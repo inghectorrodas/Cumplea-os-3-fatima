@@ -1,0 +1,6 @@
+{
+  "name": "Cumpleaños Fátima Belén · 3 Años",
+  "description": "Invitación interactiva y confirmación de asistencia por teléfono y WhatsApp para los 3 años de Fátima Belén en Ereguayquín, Usulután.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
