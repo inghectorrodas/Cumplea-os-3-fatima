@@ -514,7 +514,7 @@ export function parseGuestsFromRows(
     const gIdx = girlsIdx !== -1 ? girlsIdx : 7;
     const kIdx = kidsIdx !== -1 ? kidsIdx : 5;
     const tIdx = totalIdx !== -1 ? totalIdx : 4;
-    const sIdx = statusIdx !== -1 ? statusIdx : 8;
+    const sIdx = statusIdx !== -1 ? statusIdx : 9;
 
     const boys = parseNumber(cols[bIdx]);
     const girls = parseNumber(cols[gIdx]);
@@ -535,7 +535,7 @@ export function parseGuestsFromRows(
 
     const statusColText = normalizeSearchText(cols[sIdx] || '');
     const trailingText = normalizeSearchText(
-      cols.slice(Math.max(8, sIdx)).join(' ')
+      cols.slice(Math.max(9, sIdx)).join(' ')
     );
 
     let status: Guest['status'] = 'pending';
@@ -548,7 +548,8 @@ export function parseGuestsFromRows(
     } else if (
       statusColText.includes('confirmo') ||
       statusColText.includes('confirmado') ||
-      trailingText.includes('confirmo')
+      trailingText.includes('confirmo') ||
+      trailingText.includes('confirmado')
     ) {
       status = 'confirmed';
     }
@@ -822,7 +823,8 @@ export function buildGuestDirectInviteUrl(
   return `https://wa.me/${e164Phone}?text=${encodeURIComponent(message)}`;
 }
 
-export const PUBLIC_INVITE_SHARE_URL = 'https://fatima.wasmer.app/?inv=3anos';
+export const PUBLIC_INVITE_SHARE_URL =
+  'https://fatima.wasmer.app/?inv=3anos-v4';
 
 export function getPublicInviteUrl(): string {
   if (typeof window === 'undefined') return PUBLIC_INVITE_SHARE_URL;
@@ -834,7 +836,7 @@ export function getPublicInviteUrl(): string {
   ) {
     return PUBLIC_INVITE_SHARE_URL;
   }
-  return `${window.location.origin}${window.location.pathname}?inv=3anos`;
+  return `${window.location.origin}${window.location.pathname}?inv=3anos-v4`;
 }
 
 export function buildInviteShareText(inviteUrl: string): string {

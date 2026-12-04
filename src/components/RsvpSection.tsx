@@ -31,7 +31,7 @@ import { Guest } from '../types/guest';
 
 interface RsvpSectionProps {
   guests: Guest[];
-  onConfirmGuest: (updatedGuest: Guest, isNew: boolean) => void;
+  onConfirmGuest: (updatedGuest: Guest, isNew: boolean) => Promise<boolean>;
 }
 
 const CONFIRMED_LOCK_STORAGE_KEY = 'fatima_belen_3anos_confirmed_locks_v1';
@@ -140,9 +140,9 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
   );
 
   const [formError, setFormError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [savedReceipt, setSavedReceipt] = useState<Guest | null>(null);
   const [copiedMsg, setCopiedMsg] = useState(false);
-  const [serverMatches, setServerMatches] = useState<Guest[] | null>(null);
   const [confirmedLocks, setConfirmedLocks] = useState<Record<string, Guest>>(
     loadConfirmedLocks
   );
@@ -217,37 +217,7 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
     };
   }, [guests, confirmedLocks]);
 
-  useEffect(() => {
-    const trimmed = query.trim();
-    const norm = normalizeSearchText(trimmed);
-    const digits = normalizePhone(trimmed);
-
-    if (norm.length < 2 && digits.length < 2) {
-      setServerMatches(null);
-      return;
-    }
-
-    let active = true;
-    const timer = window.setTimeout(() => {
-      fetch(`/api/guests/search?q=${encodeURIComponent(trimmed)}`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (active && data && Array.isArray(data.matches)) {
-            setServerMatches(data.matches);
-          }
-        })
-        .catch(() => {
-          if (active) setServerMatches(null);
-        });
-    }, 120);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
-
-  const localMatches = useMemo(() => {
+  const matches = useMemo(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) return [];
 
@@ -262,25 +232,15 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
           digits.length >= 2 && phoneMatchesQuery(g.phone, digits);
         return nameMatch || phoneMatch;
       })
-      .slice(0, 8);
-  }, [guests, query]);
-
-  const matches = useMemo(() => {
-    const baseList =
-      serverMatches !== null && serverMatches.length > 0
-        ? serverMatches
-        : localMatches;
-    return baseList.map((g) => resolveConfirmedGuestState(g));
-  }, [serverMatches, localMatches, resolveConfirmedGuestState]);
+      .slice(0, 8)
+      .map((g) => resolveConfirmedGuestState(g));
+  }, [guests, query, resolveConfirmedGuestState]);
 
   const selectedGuest = useMemo(() => {
     if (!selectedId) return null;
-    const found =
-      guests.find((g) => g.id === selectedId) ||
-      serverMatches?.find((g) => g.id === selectedId) ||
-      null;
+    const found = guests.find((g) => g.id === selectedId) || null;
     return found ? resolveConfirmedGuestState(found) : null;
-  }, [guests, serverMatches, selectedId, resolveConfirmedGuestState]);
+  }, [guests, selectedId, resolveConfirmedGuestState]);
 
   const handleSelectGuest = (guest: Guest) => {
     const resolved = resolveConfirmedGuestState(guest);
@@ -374,8 +334,9 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
     setGirls(derivedGirls);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setFormError('');
 
     if (isRsvpClosed) {
@@ -496,11 +457,17 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
           confirmedAt: new Date().toISOString(),
         };
 
+    setIsSaving(true);
+    try {
+      await onConfirmGuest(updatedGuest, !selectedGuest);
+    } finally {
+      setIsSaving(false);
+    }
+
     // Guardar bloqueo inmediato por ID, teléfono y nombre
     saveConfirmedLock(updatedGuest);
     setConfirmedLocks(loadConfirmedLocks());
 
-    onConfirmGuest(updatedGuest, !selectedGuest);
     setSelectedId(updatedGuest.id);
     setIsRegisteringNew(false);
     setSavedReceipt(updatedGuest);
@@ -1217,10 +1184,13 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
                   type="submit"
-                  className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E8E5A] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#177348] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E8E5A] cursor-pointer"
+                  disabled={isSaving}
+                  className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#1E8E5A] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#177348] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E8E5A] cursor-pointer"
                 >
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  Guardar y dejar completamente confirmado ({HOST_WHATSAPP_DISPLAY})
+                  {isSaving
+                    ? 'Guardando confirmación en el sistema...'
+                    : `Guardar y dejar completamente confirmado (${HOST_WHATSAPP_DISPLAY})`}
                 </button>
               </div>
             </form>

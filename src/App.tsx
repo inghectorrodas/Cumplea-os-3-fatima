@@ -30,6 +30,7 @@ import {
   shareInvitationCardWithPoster,
 } from './data/initialGuests';
 import {
+  fetchFirestoreGuestsOnce,
   FirestoreGuestDoc,
   sanitizeGuestId,
   subscribeToFirestoreGuests,
@@ -290,33 +291,63 @@ export default function App() {
     }
   };
 
-  const handleConfirmGuest = (updatedGuest: Guest, isNew: boolean) => {
+  const handleRefreshFromCloud = async (): Promise<number> => {
+    try {
+      const cloudDocs = await fetchFirestoreGuestsOnce();
+      setGuests((prev) => mergeCloudDocsIntoGuests(prev, cloudDocs));
+      return cloudDocs.filter((d) => !d.deleted && d.status === 'confirmed')
+        .length;
+    } catch {
+      return 0;
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'admin') {
+      handleRefreshFromCloud().catch(() => {});
+    }
+  }, [activeTab]);
+
+  const handleConfirmGuest = async (
+    updatedGuest: Guest,
+    isNew: boolean
+  ): Promise<boolean> => {
+    const cleanDigits = normalizePhone(updatedGuest.phone || '');
     let resolvedGuestToSync: Guest = updatedGuest;
 
-    setGuests((prev) => {
-      const cleanDigits = normalizePhone(updatedGuest.phone || '');
-      let next: Guest[];
+    if (!isNew) {
+      const existingMatch = guests.find(
+        (g) =>
+          g.id === updatedGuest.id ||
+          (cleanDigits.length >= 7 &&
+            phoneMatchesQuery(g.phone, cleanDigits) &&
+            normalizeSearchText(g.name) ===
+              normalizeSearchText(updatedGuest.name))
+      );
+      if (existingMatch) {
+        resolvedGuestToSync = {
+          ...existingMatch,
+          ...updatedGuest,
+          id: existingMatch.id,
+        };
+      }
+    }
 
+    setGuests((prev) => {
+      let next: Guest[];
       if (isNew) {
-        next = [updatedGuest, ...prev];
+        next = [resolvedGuestToSync, ...prev];
       } else {
         let matched = false;
         next = prev.map((g) => {
-          if (
-            g.id === updatedGuest.id ||
-            (cleanDigits.length >= 7 &&
-              phoneMatchesQuery(g.phone, cleanDigits) &&
-              normalizeSearchText(g.name) ===
-                normalizeSearchText(updatedGuest.name))
-          ) {
+          if (g.id === resolvedGuestToSync.id) {
             matched = true;
-            resolvedGuestToSync = { ...g, ...updatedGuest, id: g.id };
             return resolvedGuestToSync;
           }
           return g;
         });
         if (!matched) {
-          next = [updatedGuest, ...prev];
+          next = [resolvedGuestToSync, ...prev];
         }
       }
 
@@ -339,8 +370,13 @@ export default function App() {
       return next;
     });
 
-    // Save immediately to Firebase Firestore so Admin sees "Confirmado" in real time across devices
-    upsertGuestInFirestore(resolvedGuestToSync).catch(() => {});
+    // Esperar a que Firebase Firestore confirme el guardado en la nube
+    try {
+      await upsertGuestInFirestore(resolvedGuestToSync);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const handleUpdateGuest = (updated: Guest) => {
@@ -757,6 +793,7 @@ export default function App() {
             onDeleteGuest={handleDeleteGuest}
             onImportGuests={handleImportGuests}
             onResetGuests={handleResetGuests}
+            onRefreshCloud={handleRefreshFromCloud}
           />
         </main>
       )}

@@ -6,6 +6,7 @@ import {
   FileText,
   MessageCircle,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Trash2,
@@ -44,6 +45,7 @@ interface GuestManagerProps {
   onDeleteGuest: (id: string) => void;
   onImportGuests: (guests: Guest[]) => void;
   onResetGuests: () => void;
+  onRefreshCloud?: () => Promise<number>;
 }
 
 export function GuestManager({
@@ -53,7 +55,9 @@ export function GuestManager({
   onDeleteGuest,
   onImportGuests,
   onResetGuests,
+  onRefreshCloud,
 }: GuestManagerProps) {
+  const [isRefreshingCloud, setIsRefreshingCloud] = useState(false);
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ConfirmationStatus>(
@@ -211,6 +215,31 @@ export function GuestManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {onRefreshCloud && (
+            <button
+              type="button"
+              disabled={isRefreshingCloud}
+              onClick={async () => {
+                setIsRefreshingCloud(true);
+                try {
+                  await onRefreshCloud();
+                  setImportBanner(
+                    'Lista actualizada en tiempo real desde la nube.'
+                  );
+                } finally {
+                  setIsRefreshingCloud(false);
+                }
+              }}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#DFD2EC] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#5B3570] shadow-2xs transition-colors hover:bg-[#F3EBF9] disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${isRefreshingCloud ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              Actualizar confirmaciones
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => generateConfirmedPlateReport(guests)}
@@ -605,6 +634,11 @@ export function GuestManager({
                       <div className="font-semibold text-[#2B1B38]">
                         {g.name}
                       </div>
+                      {g.notes && g.notes.trim().length > 0 && (
+                        <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-[#5E4973]">
+                          {g.notes}
+                        </div>
+                      )}
                       {g.unspecifiedKids > 0 && (
                         <span className="mt-0.5 inline-block rounded-md bg-[#FFF8DC] px-1.5 py-0.5 text-[10px] font-semibold text-[#8F6500]">
                           +{g.unspecifiedKids} niño/a por definir

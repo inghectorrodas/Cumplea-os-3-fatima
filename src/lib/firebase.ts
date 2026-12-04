@@ -4,6 +4,8 @@ import {
   collection,
   doc,
   getDocFromServer,
+  getDocs,
+  getFirestore,
   limit,
   onSnapshot,
   query,
@@ -14,14 +16,8 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import { Guest } from '../types/guest';
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestoreInstance();
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-
-import { getFirestore } from 'firebase/firestore';
-
-function getFirestoreInstance() {
-  return getFirestore(app, firebaseConfig.firestoreDatabaseId);
-}
 
 export const EVENT_SCOPE_ID = 'fatima-belen-3anos';
 
@@ -150,6 +146,27 @@ export async function upsertGuestInFirestore(
     await setDoc(doc(db, 'guests', payload.id), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, docPath);
+  }
+}
+
+export async function fetchFirestoreGuestsOnce(): Promise<FirestoreGuestDoc[]> {
+  const q = query(
+    collection(db, 'guests'),
+    where('eventId', '==', EVENT_SCOPE_ID),
+    limit(300)
+  );
+  try {
+    const snapshot = await getDocs(q);
+    const docs: FirestoreGuestDoc[] = [];
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data() as FirestoreGuestDoc;
+      if (data && data.id) {
+        docs.push(data);
+      }
+    });
+    return docs;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'guests');
   }
 }
 
