@@ -11,6 +11,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { PARTY_DECORATIONS } from '../data/decorations';
 import {
   buildWhatsAppConfirmationMessage,
   buildWhatsAppUrl,
@@ -316,9 +317,39 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
   return (
     <section
       id="confirmar"
-      className="border-t border-white/15 bg-gradient-to-b from-[#70438B] to-[#5E3577] py-14 md:py-20"
+      className="relative overflow-hidden border-t border-white/15 bg-gradient-to-b from-[#70438B] to-[#5E3577] py-14 md:py-20"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      {/* Decorative clouds and balloons flanking the RSVP section */}
+      <img
+        src={PARTY_DECORATIONS.cloudLeft}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute -left-14 top-10 z-0 w-36 select-none opacity-45 sm:w-44 md:-left-8 md:w-52"
+      />
+      <img
+        src={PARTY_DECORATIONS.cloudRight}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute -right-14 bottom-8 z-0 w-36 select-none opacity-45 sm:w-44 md:-right-8 md:w-52"
+      />
+      <img
+        src={PARTY_DECORATIONS.balloonGreen}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none hidden lg:block absolute right-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+      />
+      <img
+        src={PARTY_DECORATIONS.balloonRose}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none hidden lg:block absolute left-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+      />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left column: Pastel instructions on rich plum backdrop */}
           <div className="text-center text-white lg:col-span-5">
@@ -365,11 +396,26 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
 
           {/* Right column: Soft pastel-rose/cream interactive RSVP card */}
           <div className="lg:col-span-7">
-            <div className="rounded-[2rem] border-2 border-[#F49AC1]/70 bg-gradient-to-br from-[#FFF9FD] via-[#FDF4FA] to-[#F4ECFC] p-6 shadow-xl sm:p-8">
-              <div>
+            <div className="relative overflow-hidden rounded-[2rem] border-2 border-[#F49AC1]/70 bg-gradient-to-br from-[#FFF9FD] via-[#FDF4FA] to-[#F4ECFC] p-6 shadow-xl sm:p-8">
+              <img
+                src={PARTY_DECORATIONS.starsBlueOrange}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="pointer-events-none absolute left-3.5 top-3.5 h-auto w-8 select-none opacity-85 sm:left-5 sm:top-4 sm:w-10"
+              />
+              <img
+                src={PARTY_DECORATIONS.starsLilacGreen}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="pointer-events-none absolute right-3.5 top-3.5 h-auto w-8 select-none opacity-85 sm:right-5 sm:top-4 sm:w-10"
+              />
+
+              <div className="relative z-10">
                 <label
                   htmlFor="rsvp-lookup"
-                  className="block text-center text-sm font-semibold text-[#2B1B38]"
+                  className="block px-8 text-center text-sm font-semibold text-[#2B1B38]"
                 >
                   Buscar por número de teléfono o nombre
                 </label>

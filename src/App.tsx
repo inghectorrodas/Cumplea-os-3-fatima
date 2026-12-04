@@ -15,6 +15,7 @@ import { GuestManager } from './components/GuestManager';
 import { IntroVideoOverlay } from './components/IntroVideoOverlay';
 import { InvitationHero } from './components/InvitationHero';
 import { RsvpSection } from './components/RsvpSection';
+import { PARTY_DECORATIONS } from './data/decorations';
 import {
   buildShareInvitationWhatsAppUrl,
   EVENT_INFO,
@@ -393,14 +394,60 @@ export default function App() {
           {/* Colorful Party Details & Venue Section */}
           <section
             id="detalles"
-            className="border-t border-white/15 bg-gradient-to-b from-[#5E3577] to-[#522B69] py-14 text-white md:py-20"
+            className="relative overflow-hidden border-t border-white/15 bg-gradient-to-b from-[#5E3577] to-[#522B69] py-14 text-white md:py-20"
           >
-            <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            {/* Decorative clouds, balloons, and star clusters */}
+            <img
+              src={PARTY_DECORATIONS.cloudLeft}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute -left-14 bottom-6 z-0 w-36 select-none opacity-45 sm:w-44 md:-left-8 md:w-52"
+            />
+            <img
+              src={PARTY_DECORATIONS.cloudRight}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute -right-14 top-8 z-0 w-36 select-none opacity-45 sm:w-44 md:-right-8 md:w-52"
+            />
+            <img
+              src={PARTY_DECORATIONS.balloonCoral}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none hidden lg:block absolute left-4 top-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+            />
+            <img
+              src={PARTY_DECORATIONS.balloonYellow}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none hidden lg:block absolute right-4 bottom-10 z-0 w-16 select-none opacity-85 drop-shadow-md"
+            />
+
+            <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
                 <div className="text-center lg:col-span-7">
-                  <p className="text-xs font-semibold text-[#FCE878]">
-                    Detalles de la celebración
-                  </p>
+                  <div className="inline-flex items-center justify-center gap-2.5">
+                    <img
+                      src={PARTY_DECORATIONS.starsBlueOrange}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      className="h-auto w-7 select-none"
+                    />
+                    <p className="text-xs font-semibold text-[#FCE878]">
+                      Detalles de la celebración
+                    </p>
+                    <img
+                      src={PARTY_DECORATIONS.starsLilacGreen}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      className="h-auto w-7 select-none"
+                    />
+                  </div>
                   <h2
                     className="mx-auto mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl"
                     style={{ textWrap: 'balance' }}

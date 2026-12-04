@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Calendar, Clock, Eye, MapPin, MessageCircle, PartyPopper, Play } from 'lucide-react';
+import { PARTY_DECORATIONS } from '../data/decorations';
 import { EVENT_INFO, WHATSAPP_DISPLAY } from '../data/initialGuests';
 
 interface InvitationHeroProps {
@@ -74,11 +75,56 @@ const GALLERY_SLIDES = [
 ] as const;
 
 const FLOATING_BALLOONS = [
-  { id: 'b1', color: '#F9916B', left: '4%', top: '14%', size: 46, delay: 0 },
-  { id: 'b2', color: '#FCE878', left: '92%', top: '12%', size: 50, delay: 0.4 },
-  { id: 'b3', color: '#8CD3F5', left: '89%', top: '58%', size: 42, delay: 0.8 },
-  { id: 'b4', color: '#B3DF67', left: '3%', top: '65%', size: 40, delay: 0.2 },
-  { id: 'b5', color: '#F49AC1', left: '48%', top: '5%', size: 38, delay: 0.6 },
+  {
+    id: 'b-coral',
+    src: PARTY_DECORATIONS.balloonCoral,
+    positionClass: 'left-2 top-2 sm:left-4 sm:top-3 md:left-[2%] md:top-[8%]',
+    sizeClass: 'w-12 sm:w-16 md:w-20',
+    showOnMobile: true,
+    confettiX: 8,
+    confettiY: 14,
+    delay: 0,
+  },
+  {
+    id: 'b-yellow',
+    src: PARTY_DECORATIONS.balloonYellow,
+    positionClass: 'right-2 top-2 sm:right-4 sm:top-3 md:right-[2%] md:top-[8%]',
+    sizeClass: 'w-12 sm:w-16 md:w-20',
+    showOnMobile: true,
+    confettiX: 92,
+    confettiY: 14,
+    delay: 0.4,
+  },
+  {
+    id: 'b-green',
+    src: PARTY_DECORATIONS.balloonGreen,
+    positionClass: 'left-[1.5%] top-[44%]',
+    sizeClass: 'w-16 lg:w-20',
+    showOnMobile: false,
+    confettiX: 6,
+    confettiY: 48,
+    delay: 0.2,
+  },
+  {
+    id: 'b-rose',
+    src: PARTY_DECORATIONS.balloonRose,
+    positionClass: 'left-[2.5%] bottom-[6%]',
+    sizeClass: 'w-16 lg:w-20',
+    showOnMobile: false,
+    confettiX: 8,
+    confettiY: 84,
+    delay: 0.6,
+  },
+  {
+    id: 'b-blush',
+    src: PARTY_DECORATIONS.balloonBlush,
+    positionClass: 'right-[2%] bottom-[8%]',
+    sizeClass: 'w-16 lg:w-20',
+    showOnMobile: false,
+    confettiX: 92,
+    confettiY: 82,
+    delay: 0.8,
+  },
 ];
 
 export function InvitationHero({
@@ -86,6 +132,7 @@ export function InvitationHero({
   onOpenPoster,
   onReplayIntro,
 }: InvitationHeroProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [countdown, setCountdown] = useState<CountdownState>(getCountdown);
   const [activeSlide, setActiveSlide] = useState<number>(0);
   const [poppedBalloons, setPoppedBalloons] = useState<Record<string, boolean>>({});
@@ -118,9 +165,9 @@ export function InvitationHero({
     }, 1100);
   };
 
-  const handlePopBalloon = (id: string, leftPct: string, topPct: string) => {
+  const handlePopBalloon = (id: string, confettiX: number, confettiY: number) => {
     setPoppedBalloons((prev) => ({ ...prev, [id]: true }));
-    triggerConfetti(Number.parseFloat(leftPct), Number.parseFloat(topPct), 16);
+    triggerConfetti(confettiX, confettiY, 16);
     window.setTimeout(() => {
       setPoppedBalloons((prev) => ({ ...prev, [id]: false }));
     }, 4500);
@@ -131,20 +178,44 @@ export function InvitationHero({
   return (
     <section
       id="invitacion"
-      className="relative overflow-hidden bg-gradient-to-b from-[#693D83] via-[#7E5199] to-[#70438B] pt-8 pb-16 md:pt-12 md:pb-24"
+      className="relative overflow-hidden bg-gradient-to-b from-[#693D83] via-[#7E5199] to-[#70438B] pt-20 pb-16 sm:pt-24 md:pt-28 md:pb-24"
     >
-      {/* Rainbow arc & hanging stars inspired directly by the original invitation art */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden opacity-35" aria-hidden="true">
-        <svg viewBox="0 0 1200 260" className="h-44 w-full md:h-56" preserveAspectRatio="xMidYMin slice">
-          <path d="M80 260 A 520 520 0 0 1 1120 260" fill="none" stroke="#F49AC1" strokeWidth="22" />
-          <path d="M120 260 A 480 480 0 0 1 1080 260" fill="none" stroke="#B792D1" strokeWidth="18" />
-          <path d="M158 260 A 442 442 0 0 1 1042 260" fill="none" stroke="#8CD3F5" strokeWidth="16" />
-          <path d="M194 260 A 406 406 0 0 1 1006 260" fill="none" stroke="#FCE878" strokeWidth="16" />
-          <path d="M228 260 A 372 372 0 0 1 972 260" fill="none" stroke="#F9916B" strokeWidth="14" />
-        </svg>
-      </div>
+      {/* Decorative clouds framing the edges just like the official invitation poster */}
+      <img
+        src={PARTY_DECORATIONS.cloudLeft}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute -left-12 top-24 z-0 w-36 select-none opacity-55 sm:w-48 md:-left-8 md:top-28 md:w-56"
+      />
+      <img
+        src={PARTY_DECORATIONS.cloudRight}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute -right-12 bottom-16 z-0 w-36 select-none opacity-55 sm:w-48 md:-right-8 md:bottom-20 md:w-56"
+      />
 
-      {/* Interactive pop-able party balloons */}
+      {/* Top hanging stars garland */}
+      <motion.div
+        aria-hidden="true"
+        animate={
+          prefersReducedMotion
+            ? undefined
+            : { rotate: [-1.2, 1.2, -1.2], y: [0, 3, 0] }
+        }
+        transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute left-1/2 top-0 z-10 -translate-x-1/2 origin-top select-none"
+      >
+        <img
+          src={PARTY_DECORATIONS.hangingStars}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="h-auto w-[210px] sm:w-[270px] md:w-[320px] drop-shadow-sm"
+        />
+      </motion.div>
+
+      {/* Interactive pop-able party balloons using the real invitation artwork */}
       {FLOATING_BALLOONS.map((balloon) => {
         const isPopped = poppedBalloons[balloon.id];
         return (
@@ -152,28 +223,32 @@ export function InvitationHero({
             key={balloon.id}
             type="button"
             aria-label="Tocar globo festivo"
-            onClick={() => handlePopBalloon(balloon.id, balloon.left, balloon.top)}
+            onClick={() =>
+              handlePopBalloon(balloon.id, balloon.confettiX, balloon.confettiY)
+            }
             animate={
               isPopped
-                ? { scale: 1.5, opacity: 0 }
-                : { y: [0, -10, 0], scale: 1, opacity: 0.92 }
+                ? { scale: 1.45, opacity: 0 }
+                : prefersReducedMotion
+                  ? { scale: 1, opacity: 0.95 }
+                  : { y: [0, -10, 0], scale: 1, opacity: 0.95 }
             }
             transition={{
-              y: { duration: 3.4, repeat: Infinity, delay: balloon.delay, ease: 'easeInOut' },
+              y: { duration: 3.6, repeat: Infinity, delay: balloon.delay, ease: 'easeInOut' },
               scale: { duration: 0.2 },
               opacity: { duration: 0.2 },
             }}
-            style={{ left: balloon.left, top: balloon.top }}
-            className={`hidden md:block absolute z-10 cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
+            className={`${balloon.showOnMobile ? 'block' : 'hidden md:block'} ${balloon.positionClass} absolute z-10 cursor-pointer select-none focus-visible:outline-2 focus-visible:outline-white ${
               isPopped ? 'pointer-events-none' : ''
             }`}
           >
-            <svg width={balloon.size} height={balloon.size * 1.45} viewBox="0 0 46 68" aria-hidden="true">
-              <ellipse cx="23" cy="24" rx="19" ry="22" fill={balloon.color} />
-              <path d="M14 14 Q16 8 22 7" stroke="white" strokeWidth="2.5" strokeLinecap="round" fill="none" opacity="0.7" />
-              <polygon points="20,46 26,46 23,50" fill={balloon.color} />
-              <path d="M23 50 Q26 57 21 67" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" fill="none" />
-            </svg>
+            <img
+              src={balloon.src}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className={`${balloon.sizeClass} h-auto drop-shadow-md`}
+            />
           </motion.button>
         );
       })}
@@ -207,8 +282,31 @@ export function InvitationHero({
       <div className="relative z-20 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left column: Rich pastel cloud-cream invitation card */}
-          <div className="flex flex-col justify-between rounded-[2rem] border-2 border-[#F49AC1]/60 bg-gradient-to-br from-[#FFF9FD] via-[#FDF3FA] to-[#F4ECFC] p-6 text-center shadow-lg sm:p-8 lg:col-span-7 lg:p-10">
-            <div>
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-[2rem] border-2 border-[#F49AC1]/60 bg-gradient-to-br from-[#FFF9FD] via-[#FDF3FA] to-[#F4ECFC] p-6 text-center shadow-lg sm:p-8 lg:col-span-7 lg:p-10">
+            <img
+              src={PARTY_DECORATIONS.starsBlueOrange}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute left-4 top-4 h-auto w-9 select-none opacity-90 sm:left-6 sm:top-5 sm:w-11"
+            />
+            <img
+              src={PARTY_DECORATIONS.starsLilacGreen}
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="pointer-events-none absolute right-4 top-4 h-auto w-9 select-none opacity-90 sm:right-6 sm:top-5 sm:w-11"
+            />
+
+            <div className="relative z-10">
+              <img
+                src={PARTY_DECORATIONS.rainbowKawaii}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="mx-auto mb-3 h-auto w-32 select-none sm:w-40"
+              />
+
               <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-[#7B4F93]">
                 <span>Invitación especial</span>
                 <span aria-hidden="true">·</span>
@@ -217,16 +315,8 @@ export function InvitationHero({
                 <span>27 de diciembre</span>
               </div>
 
-              <div className="mx-auto mt-4 flex h-2 w-40 overflow-hidden rounded-full" aria-hidden="true">
-                <span className="flex-1 bg-[#F49AC1]" />
-                <span className="flex-1 bg-[#8A58A6]" />
-                <span className="flex-1 bg-[#8CD3F5]" />
-                <span className="flex-1 bg-[#FCE878]" />
-                <span className="flex-1 bg-[#F9916B]" />
-              </div>
-
               <h1
-                className="mx-auto mt-5 font-display text-4xl font-bold tracking-tight text-[#2B1B38] sm:text-5xl lg:text-[3.4rem] lg:leading-[1.06]"
+                className="mx-auto mt-3 font-display text-4xl font-bold tracking-tight text-[#2B1B38] sm:text-5xl lg:text-[3.4rem] lg:leading-[1.06]"
                 style={{ textWrap: 'balance' }}
               >
                 {EVENT_INFO.honoree} cumple{' '}
