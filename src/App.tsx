@@ -227,6 +227,7 @@ export default function App() {
   );
 
   const hasRunInitialSyncRef = useRef(false);
+  const lastAutoCheckAtRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -236,11 +237,8 @@ export default function App() {
     }
   }, [guests]);
 
-  const handleRefreshFromCloud = async (): Promise<{ changed: boolean }> => {
+  const syncGuestsOnlyFromCloud = async (): Promise<{ changed: boolean }> => {
     try {
-      const reloaded = await checkAndRefreshPageCacheOnce();
-      if (reloaded) return { changed: true };
-
       const result = await checkAndSyncGuestsFromFirestore();
       if (!result.changed || !result.docs) {
         return { changed: false };
@@ -261,32 +259,51 @@ export default function App() {
     }
   };
 
-  // Una sola verificación al cargar/actualizar la página (1 lectura de revisión; 0 lecturas a /guests si no hay cambios)
-  useEffect(() => {
-    if (hasRunInitialSyncRef.current) return;
-    hasRunInitialSyncRef.current = true;
-
-    (async () => {
+  const handleRefreshFromCloud = async (): Promise<{ changed: boolean }> => {
+    try {
+      lastAutoCheckAtRef.current = Date.now();
       const reloaded = await checkAndRefreshPageCacheOnce();
-      if (reloaded) return;
+      if (reloaded) return { changed: true };
 
-      try {
-        const result = await checkAndSyncGuestsFromFirestore();
-        if (result.changed && result.docs) {
-          setGuests((prev) => {
-            const merged = mergeCloudDocsIntoGuests(prev, result.docs!);
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-            } catch {
-              // Ignore
-            }
-            return merged;
-          });
-        }
-      } catch {
-        // Offline or network error: keep local cache
+      return await syncGuestsOnlyFromCloud();
+    } catch {
+      return { changed: false };
+    }
+  };
+
+  // Verificación al cargar/actualizar la página y al volver a la pestaña o desbloquear el celular
+  useEffect(() => {
+    if (!hasRunInitialSyncRef.current) {
+      hasRunInitialSyncRef.current = true;
+      handleRefreshFromCloud().catch(() => {});
+    }
+
+    const handleResumeCheck = (force = false) => {
+      if (document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (!force && now - lastAutoCheckAtRef.current < 30_000) return;
+      handleRefreshFromCloud().catch(() => {});
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        handleResumeCheck(false);
       }
-    })();
+    };
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        handleResumeCheck(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pageshow', onPageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, []);
 
   const syncGuestsToServer = async (list: Guest[]) => {
@@ -307,11 +324,11 @@ export default function App() {
   useEffect(() => {
     if (activeTab !== 'admin') return;
 
-    handleRefreshFromCloud().catch(() => {});
+    syncGuestsOnlyFromCloud().catch(() => {});
 
     // Escucha ligera de 1 solo documento (/meta): solo descarga /guests si entra una nueva confirmación
     const unsubscribe = subscribeToMetaRevisionChanges(() => {
-      handleRefreshFromCloud().catch(() => {});
+      syncGuestsOnlyFromCloud().catch(() => {});
     });
 
     return () => {

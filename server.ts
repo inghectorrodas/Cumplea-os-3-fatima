@@ -43,6 +43,22 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
+  app.use((req, res, next) => {
+    if (
+      req.path === '/' ||
+      req.path.endsWith('.html') ||
+      req.path === '/version.json'
+    ) {
+      res.setHeader(
+        'Cache-Control',
+        'no-store, no-cache, must-revalidate, proxy-revalidate'
+      );
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
+    next();
+  });
+
   app.get('/api/guests/status', (_req, res) => {
     const hasPhones = guestsStore.some((g) => (g.phone || '').trim().length > 0);
     res.json({

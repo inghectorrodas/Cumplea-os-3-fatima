@@ -21,9 +21,11 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export const EVENT_SCOPE_ID = 'fatima-belen-3anos';
-export const APP_BUILD_VERSION = '1.0.0';
+export const APP_BUILD_VERSION =
+  typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : 'dev';
 
 const SYNC_REVISION_KEY = 'fatima_belen_3anos_sync_revision_v1';
+const LAST_BUILD_KEY = 'fatima_belen_3anos_last_build_id';
 const RELOAD_GUARD_KEY = 'fatima_belen_3anos_reloaded_version';
 
 export enum OperationType {
@@ -99,39 +101,103 @@ export function setLocalSyncRevision(revision: number): void {
   }
 }
 
-/**
- * Comprueba una sola vez al recargar si existe una versión más nueva de la página
- * publicada en el servidor (evita caché antigua de 24h sin entrar en bucles).
- */
-export async function checkAndRefreshPageCacheOnce(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
+export function clearLocalSyncRevision(): void {
   try {
-    const res = await fetch(`/version.json?t=${Date.now()}`, {
-      cache: 'no-store',
-    });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { version?: string };
-    const remoteVersion = data?.version?.trim();
-    if (!remoteVersion || remoteVersion === APP_BUILD_VERSION) {
-      return false;
-    }
+    localStorage.removeItem(SYNC_REVISION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
-    const alreadyReloadedFor = sessionStorage.getItem(RELOAD_GUARD_KEY);
-    if (alreadyReloadedFor === remoteVersion) {
-      return false;
-    }
-    sessionStorage.setItem(RELOAD_GUARD_KEY, remoteVersion);
-
+async function clearBrowserCaches(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
     if ('caches' in window) {
       const cacheNames = await caches.keys();
       await Promise.all(cacheNames.map((name) => caches.delete(name)));
     }
-
-    window.location.reload();
-    return true;
   } catch {
-    return false;
+    // Ignore Cache API errors
   }
+  try {
+    if ('serviceWorker' in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((reg) => reg.unregister()));
+    }
+  } catch {
+    // Ignore SW errors
+  }
+}
+
+let inFlightCacheCheckPromise: Promise<boolean> | null = null;
+
+/**
+ * Elimina el caché del navegador y comprueba si existe una compilación más nueva
+ * en `/version.json`. Si detecta un cambio de compilación, fuerza una recarga
+ * limpia saltando el caché HTTP/CDN (y `main.tsx` limpia la URL).
+ */
+export async function checkAndRefreshPageCacheOnce(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (inFlightCacheCheckPromise) return inFlightCacheCheckPromise;
+
+  inFlightCacheCheckPromise = (async (): Promise<boolean> => {
+    await clearBrowserCaches();
+
+    try {
+      const previousBuild = localStorage.getItem(LAST_BUILD_KEY);
+      if (previousBuild && previousBuild !== APP_BUILD_VERSION) {
+        clearLocalSyncRevision();
+      }
+      localStorage.setItem(LAST_BUILD_KEY, APP_BUILD_VERSION);
+    } catch {
+      // Ignore storage errors
+    }
+
+    try {
+      const res = await fetch(`/version.json?nocache=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
+      if (!res.ok) return false;
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return false;
+      }
+
+      const data = (await res.json()) as { version?: string };
+      const remoteVersion = data?.version?.trim();
+      if (!remoteVersion || remoteVersion === APP_BUILD_VERSION) {
+        return false;
+      }
+
+      const alreadyReloadedFor = sessionStorage.getItem(RELOAD_GUARD_KEY);
+      if (alreadyReloadedFor === remoteVersion) {
+        return false;
+      }
+      sessionStorage.setItem(RELOAD_GUARD_KEY, remoteVersion);
+      clearLocalSyncRevision();
+
+      // Fuerza al navegador a sobrescribir su caché HTTP local de index.html
+      await fetch(window.location.pathname || '/', {
+        cache: 'reload',
+      }).catch(() => {});
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('_r', `${remoteVersion}-${Date.now()}`);
+      window.location.replace(url.toString());
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    inFlightCacheCheckPromise = null;
+  });
+
+  return inFlightCacheCheckPromise;
 }
 
 export function sanitizeGuestId(rawId: string): string {
