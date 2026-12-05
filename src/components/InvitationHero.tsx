@@ -1,5 +1,6 @@
 import {
   Calendar,
+  CalendarPlus,
   Clock,
   ExternalLink,
   Maximize2,
@@ -12,7 +13,11 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PARTY_DECORATIONS } from '../data/decorations';
-import { EVENT_INFO, HOST_WHATSAPP_DISPLAY } from '../data/initialGuests';
+import {
+  buildGoogleCalendarEventUrl,
+  EVENT_INFO,
+  HOST_WHATSAPP_DISPLAY,
+} from '../data/initialGuests';
 
 interface InvitationHeroProps {
   onStartRsvp: () => void;
@@ -335,8 +340,13 @@ export function InvitationHero({
               </div>
 
               <dl className="mt-6 grid grid-cols-1 gap-3.5 border-t border-[#E6D6F2] pt-5 sm:grid-cols-2">
-                <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#F4EBFB]/80 p-3.5 text-center">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7B4F93] text-white">
+                <a
+                  href={buildGoogleCalendarEventUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col items-center gap-2 rounded-2xl bg-[#F4EBFB]/80 p-3.5 text-center transition-colors hover:bg-[#EADBF7] cursor-pointer"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#7B4F93] text-white transition-transform group-hover:scale-105">
                     <Calendar className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
@@ -344,8 +354,12 @@ export function InvitationHero({
                     <dd className="mt-0.5 text-sm font-semibold text-[#2B1B38]">
                       {EVENT_INFO.dateLabel}
                     </dd>
+                    <span className="mt-2 inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-[#6B3E8C] ring-1 ring-[#D4BBE8] transition-colors group-hover:bg-white">
+                      <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Agendar en calendario
+                    </span>
                   </div>
-                </div>
+                </a>
 
                 <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#E9F6FE]/90 p-3.5 text-center">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2881B3] text-white">

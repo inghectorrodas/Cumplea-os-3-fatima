@@ -940,3 +940,37 @@ export async function shareGuestInviteWithPoster(
 
   return 'fallback';
 }
+
+function buildCalendarDetailsText(guest?: Guest): string {
+  const lines = [
+    `Celebración del cumpleaños #3 de Fátima Belén.`,
+    `Hora: Domingo 27 de diciembre de 2026, a partir de las 2:00 PM.`,
+    `Lugar: ${EVENT_INFO.locationDetail} (${EVENT_INFO.locationShort}).`,
+    `Ubicación en Google Maps: ${EVENT_INFO.mapsUrl}`,
+    `WhatsApp de contacto: ${HOST_WHATSAPP_DISPLAY}`,
+    `Invitación: ${PUBLIC_INVITE_SHARE_URL}`,
+  ];
+
+  if (guest && guest.status === 'confirmed') {
+    const total = getGuestTotal(guest);
+    lines.unshift(
+      `Asistencia confirmada para ${guest.name} (${total} ${total === 1 ? 'persona' : 'personas'}).`
+    );
+  }
+
+  return lines.join('\n');
+}
+
+export function buildGoogleCalendarEventUrl(guest?: Guest): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: '🎂 Cumpleaños #3 de Fátima Belén',
+    dates: '20261227T200000Z/20261228T010000Z',
+    ctz: 'America/El_Salvador',
+    location: `${EVENT_INFO.locationDetail}, ${EVENT_INFO.locationShort}`,
+    details: buildCalendarDetailsText(guest),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+

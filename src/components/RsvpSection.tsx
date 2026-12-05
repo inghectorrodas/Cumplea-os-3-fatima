@@ -1,4 +1,5 @@
 import {
+  CalendarPlus,
   CalendarX,
   Check,
   CheckCircle2,
@@ -17,6 +18,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { PARTY_DECORATIONS } from '../data/decorations';
 import {
+  buildGoogleCalendarEventUrl,
   buildWhatsAppConfirmMessage,
   buildWhatsAppConfirmUrl,
   formatPhoneDisplay,
@@ -870,6 +872,18 @@ export function RsvpSection({ guests, onConfirmGuest }: RsvpSectionProps) {
                       </>
                     )}
                   </button>
+
+                  {savedReceipt.status === 'confirmed' && (
+                    <a
+                      href={buildGoogleCalendarEventUrl(savedReceipt)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D4BBE8] bg-[#F4EBFB] px-4 py-2.5 text-sm font-semibold text-[#5B3570] transition-colors hover:bg-[#EADBF7] sm:w-auto cursor-pointer"
+                    >
+                      <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                      Agendar en calendario
+                    </a>
+                  )}
 
                   {!isRsvpClosed && (
                     <button

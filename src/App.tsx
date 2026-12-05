@@ -1,5 +1,6 @@
 import {
   Calendar,
+  CalendarPlus,
   Check,
   Clock,
   Copy,
@@ -18,6 +19,7 @@ import { InvitationHero } from './components/InvitationHero';
 import { RsvpSection } from './components/RsvpSection';
 import { PARTY_DECORATIONS } from './data/decorations';
 import {
+  buildGoogleCalendarEventUrl,
   buildInviteShareWhatsAppUrl,
   EVENT_INFO,
   getPublicInviteUrl,
@@ -675,9 +677,15 @@ export default function App() {
                   </p>
 
                   <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="flex flex-col items-center rounded-2xl border border-[#F49AC1]/60 bg-[#FFEBF4] p-4 text-center text-[#2B1B38]">
+                    <a
+                      href={buildGoogleCalendarEventUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Agendar en calendario: Domingo 27 de diciembre"
+                      className="group flex flex-col items-center rounded-2xl border border-[#F49AC1]/60 bg-[#FFEBF4] p-4 text-center text-[#2B1B38] transition-colors hover:bg-[#FFDBEC] cursor-pointer"
+                    >
                       <Calendar
-                        className="h-5 w-5 text-[#B4236B]"
+                        className="h-5 w-5 text-[#B4236B] transition-transform group-hover:scale-110"
                         aria-hidden="true"
                       />
                       <div className="mt-3 text-xs font-semibold text-[#7E3459]">
@@ -686,7 +694,11 @@ export default function App() {
                       <div className="mt-0.5 text-sm font-bold">
                         Domingo 27 de diciembre
                       </div>
-                    </div>
+                      <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#B4236B] underline decoration-[#B4236B]/50 underline-offset-2">
+                        <CalendarPlus className="h-3 w-3" aria-hidden="true" />
+                        Toca para agendar
+                      </span>
+                    </a>
 
                     <div className="flex flex-col items-center rounded-2xl border border-[#8CD3F5]/70 bg-[#E8F6FE] p-4 text-center text-[#17394D]">
                       <Clock
@@ -726,6 +738,16 @@ export default function App() {
                   </div>
 
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    <a
+                      href={buildGoogleCalendarEventUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#D64086] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#BE3173] cursor-pointer"
+                    >
+                      <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Agendar en calendario
+                    </a>
+
                     <a
                       href={EVENT_INFO.mapsUrl}
                       target="_blank"
