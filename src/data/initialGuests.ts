@@ -24,102 +24,99 @@ export const EVENT_INFO = {
  * Datos íntegros de la hoja de Google Sheets 2026:
  * https://docs.google.com/spreadsheets/d/1HGfpzKxp_86PsV7pW8rNv2-RU896RKf-Pa0qMLNr9_M/edit
  */
-const RAW_GUEST_CSV = `,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
-1,HECTOR,1,Roxanita,3,2,1,1,+503 7886 3942
-1,HECTOR,2,Karla,2,,,,+503 7886 1113
-1,HECTOR,3,Graciela,3,1,1,,+503 7258 9060
-1,HECTOR,4,Amílcar,4,2,1,1,6308 7091
-1,HECTOR,5,Tío Óscar,1,,,,6197 0517 / +503 7688 4727
-1,HECTOR,6,Daniela,1,,,,50377394477
-1,HECTOR,7,Alejandra,1,,,,+503 7525 9395 / +503 6002 1259
-1,HECTOR,8,Tía Roxana,3,,,,+503 7799 0020
-1,HECTOR,9,Roberto Ulises,4,2,,2,+503 7245 4699
-1,HECTOR,10,Julio Arturo,5,3,3,,+503 7749 6875
-1,HECTOR,11,Alejandra tío Arturo,3,1,1,,+503 7292 0011
-1,HECTOR,12,Tío Arturo,3,,,,7616 5143
-1,HECTOR,13,Tía josefita y Víctor Manuel,2,,,,+503 7439 7626
-1,HECTOR,14,Jorge Rodas,2,,,,+503 7497 2431
-1,HECTOR,15,Ana Lucía,3,1,1,,7742 1966,Confirmado - Ahí estarémos mi princesa te amo mucho
-1,HECTOR,16,Niña gloria,1,,,,7736 3673
-1,HECTOR,17,Oscar,0,0,,0,7107 1904 / +503 7103 1904
-1,HECTOR,18,Danny Prim Oscars,3,1,1,,+503 7742 0592
-1,HECTOR,19,Mauricio,6,2,1,1,+503 7600 4119
-1,HECTOR,20,JORGE LUIS RODAS,2,1,,,7986 6421 / 7824 9210
-1,HECTOR,21,Señora jefa de Jorge,4,1,,1,+503 7900 9918
-1,HECTOR,22,don José y niña Tere,4,,,,+503 6149 4382 / 7714 6613
-1,HECTOR,23,tía aura,2,,,,7849 7683
-1,HECTOR,24,Melissa,3,,,,+503 7809 5984 / +503 7860 4022
-1,HECTOR,25,tío Herbert,1,,,,+1 (323) 365-8433
-1,HECTOR,26,tía Sonia,1,,,,+1 (323) 331-1042
-1,HECTOR,27,ricky,1,,,,+1 323-303-6647
-1,HECTOR,30,niña Araceli,2,,,,+503 7696 4238
-1,HECTOR,31,TIO MARIO,2,,,,7286 4948
-1,HECTOR,32,Madrina Lorena,3,,,,+503 7717 609
-1,HECTOR,33,Milton ,2,,,,503 77344853
-,,,,,,,,+503 7734 4853
-,,,,,,,,7914 2716 / 7741 2031
-,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
-2,ELIA,1,Goyo,5,1,1,,+503 7020 3386 / +503 7084 0376
-2,ELIA,2,Tía Rosa María,1,,,,7367 7433 / 7022 0576 / 7491 5392
-2,ELIA,3,La Vane amiga Elia,3,1,,1,7277 5515 / 7492 4828
-2,ELIA,4,La Eileen amiga Elia,3,1,1,,7828 3502 / +503 7834 1398 / +503 6034 9383
-2,ELIA,5,Luis Mario cuñado Óscar,3,1,1,,+503 7922 4338
-2,ELIA,6,Sindi Lorena,5,1,1,,+503 7789 5209 / +503 7246 2217
-2,ELIA,7,Wendy Cárcamo,2,1,,1,7455 1975
-2,ELIA,8,elsa,5,3,2,1,+503 7288 1230
-2,ELIA,9,tío Dani,2,2,,2,7669 3915
-2,ELIA,10,el Carlos el sullo,2,2,,2,+503 6001 6000 / 7932 3178 / +503 7753 0039
-2,ELIA,11,la compadre pollitos,5,,,,+503 7112 4622
-2,ELIA,12,loco me cago JULIA,4,2,1,1,7290 0412
-2,ELIA,13,Meybelin,4,2,1,1,7559 9401
-2,ELIA,15,a la que le ase las uñas en ereguaquin,3,,,,7216 6530 / 7065 8226 / 7757 9110
-2,ELIA,16,EMPE,7,,,,+503 7006 8309
-2,ELIA,17,joya messenger ,2,,,,7914 2716 / 7741 2031
-2,ELIA,18,Melissa ,2,1,,1,+503 7809 5984 / +503 7860 4022
-2,ELIA,19,Cecilia,2,1,,1,6120 7829 / 7673 2344 / +503 7255 7055
-,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
-3,MARELIN,1,Luis Chiroquero,4,2,1,1,7952 2590 / +503 7746 4723 / 7754 7866
-3,MARELIN,2,Luisa amiga Mare,3,2,1,1,7038 8511
-3,MARELIN,3,Hilda amiga Mare,4,2,2,,7019 3782
-3,MARELIN,4,Sonia amiga Mare,3,2,1,1,+503 7755 2439 / 7986 4606
-3,MARELIN,5,Walter amiga Mare,3,1,1,,+503 7742 3066
-3,MARELIN,6,Luci amiga Mare,2,,,,7742 1966
-3,MARELIN,7,Fátima amiga Mare,2,,,,7660 7269
-3,MARELIN,8,Pati (Mare),1,,,,+503 7748 7827 / +503 7817 9857
-3,MARELIN,9,Sara (Mare),4,2,2,,+503 7061 8596
-3,MARELIN,10,Niña Homadai tisbde Oscar,2,,,,
-3,MARELIN,11,Niña Yadi tía de Oscar,2,,,,
-3,MARELIN,12,marchal,3,1,,1,+503 7726 9170
-3,MARELIN,13,noe,3,2,,2,7350 2282
-3,MARELIN,14,don guen,5,3,1,2,+503 7871 8136 / 7230 8509
-3,MARELIN,15,memo,3,1,,1,+503 7245 0223 / +503 6685 1558
-3,MARELIN,16,Melissa 2 niños,,,,,7190 1260 / +503 6154 8111
-3,MARELIN,17,Maricel. 2 niños,,,,,7160 9822
-3,MARELIN,18,Emérita 2 niños,,,,,
-3,MARELIN,19,Beatriz 2 niños,,,,,+503 7780 7784
-3,MARELIN,20,Zuleyma 2 niños,,,,,+503 7195 1150
-,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
-4,NIÑA JESUS,1,REINA INTERIANO,9,,,3,7442 5038
-4,NIÑA JESUS,2,CECILIA INTERIANO,2,1,1,,6120 7829 / 7673 2344 / +503 7255 7055
-4,NIÑA JESUS,3,CENAIDA,5,2,2,,7179 5308
-4,NIÑA JESUS,4,CRUZ,2,,,,7123 3921
-4,NIÑA JESUS,5,MILENA,4,2,1,1,
-4,NIÑA JESUS,6,ESTELITA,2,,,,+503 7458 3543
-4,NIÑA JESUS,7,VERALI,2,,,,
-4,NIÑA JESUS,8,NIÑA ESTER,2,,,,+503 6148 0644
-4,NIÑA JESUS,9,AGUSTIN,4,,,,+503 6984 7321 / 7563 5179
-4,NIÑA JESUS,10,NIÑA DEICI,7,4,2,2,7746 2197 / 7018 3636
-,,,NOMBRES,CANTIDAD,NIÑOS,BARÓN,HEMBRA,TELEFONO
-5,MI MAMA,1,Lupita,1,,,,7645 9805
-5,MI MAMA,2,Diego niña Lupita,3,1,,1,+503 7596 4574
-5,MI MAMA,3,niña Silvia,1,,,,7432 5272 / +503 7923 9228
-5,MI MAMA,4,Silvana hija de niña Silvia,3,2,2,,7943 5759
-5,MI MAMA,5,Gerardo novia de pepo,3,1,,1,6003 8613 / 7855 0368
-5,MI MAMA,6,Beatriz amiga de mi mama,3,,,,+503 7780 7784
-5,MI MAMA,7,tía aura,2,,,,7849 7683
-5,MI MAMA,9,niña lilian,2,,,,+1 (713) 517-5346
-5,MI MAMA,10,catocha,3,,,,78897378
-5,MI MAMA,11,blanca Ofelia ,4,,,,+503 7195 2277`;
+const RAW_GUEST_CSV = `"","","","NOMBRES","CANTIDAD","NIÑOS","BARÓN","HEMBRA","TELEFONO"
+"1","HECTOR","1","Miguel la Reynaga","3","2","1","1","+503 7886 3942"
+"1","HECTOR","2","Odir Avilés","2","","","","+503 7886 1113"
+"1","HECTOR","3","Graciela Guadalupe Benitez Garay","3","1","1","","+503 7258 9060"
+"1","HECTOR","4","José Amilcar Hernandez Benitez","4","2","1","1","6308 7091"
+"1","HECTOR","5","Oscar Ernesto Benitez","3","","","","6197 0517 / +503 7688 4727/'+503 7525 9395 / +503 6002 1259/=50377394477"
+"1","HECTOR","6","Carlos Mario Martinez","3","","","","+503 7799 0020"
+"1","HECTOR","7","Roberto Ulises","4","2","","2","+503 7245 4699"
+"1","HECTOR","8","Julio Arturo Benitez","5","3","3","","+503 7749 6875"
+"1","HECTOR","9","Alejandra María Benitez","3","1","1","","+503 7292 0011"
+"1","HECTOR","10","Ramón Arturo Benitez","3","","","","7616 5143"
+"1","HECTOR","11","Ana Josefa Navarrete y Víctor Hernandez","2","","","","+503 7439 7626"
+"1","HECTOR","12","Jorge Rodas","2","","","","+503 7497 2431"
+"1","HECTOR","13","Jesse Otiel Aparicio","3","1","1","","7742 1966"
+"1","HECTOR","14","Sra. Gloria de Alvarenga","1","","","","7736 3673"
+"1","HECTOR","15","Doc. Oscar Alvarenga","0","0","","0","7107 1904 / +503 7103 1904"
+"1","HECTOR","16","Danny Landaverde","3","1","1","","+503 7742 0592"
+"1","HECTOR","17","Sr. Mauricio Rivas","6","2","1","1","+503 7600 4119"
+"1","HECTOR","18","JORGE LUIS RODAS","2","1","","","7986 6421 / 7824 9210"
+"1","HECTOR","19","Consuelo Aparicio","4","1","","1","+503 7900 9918"
+"1","HECTOR","20","Sr. José Cárcamo","4","","","","+503 6149 4382 / 7714 6613/+503 6106 5149"
+"1","HECTOR","21","Aura Quintanilla","2","","","","7849 7683"
+"1","HECTOR","22","Melissa","3","","","","+503 7809 5984 / +503 7860 4022"
+"1","HECTOR","23","Herberth Benitez","1","","","","+1 (323) 365-8433"
+"1","HECTOR","24","Sonia Guadalupe Benitez","1","","","","+1 (323) 331-1042"
+"1","HECTOR","25","Ricardo Antonio Bermudez","1","","","","+1 323-303-6647"
+"1","HECTOR","26","Aracely Rodriguez","2","","","","+503 7696 4238"
+"1","HECTOR","27","Mario Benitez","2","","","","7286 4948"
+"1","HECTOR","28","Ana Lorena","3","","","","+503 7717 6091"
+"1","HECTOR","29","Sr. Milton Erazo","2","","","","503 77344853"
+"","","","NOMBRES","","","","","TELEFONO"
+"2","ELIA","1","Sr. Angel Gregorio ","5","1","1","","+503 7020 3386 / +503 7084 0376"
+"2","ELIA","2","Srt. Rosa María","1","","","","7367 7433 / 7022 0576 / 7491 5392"
+"2","ELIA","3","Lic. Vannesa Salmerón","3","1","","1","7277 5515 / 7492 4828"
+"2","ELIA","4","Lic. Elillen Alvarado","3","1","1","","7828 3502 / +503 7834 1398 / +503 6034 9383"
+"2","ELIA","5","Lic. Luis Mario","3","1","1","","+503 7922 4338"
+"2","ELIA","6","Sindi Lorena","5","1","1","","+503 7789 5209 / +503 7246 2217"
+"2","ELIA","7","Lica. Wendy Cárcamo","2","1","","1","7455 1975"
+"2","ELIA","8","Sra. Elsita","5","3","2","1","+503 7288 1230"
+"2","ELIA","9","Sr. Dani Martinez","2","2","","2","7669 3915"
+"2","ELIA","10","Sr. Carlos de Jesús Avilés","2","2","","2","+503 6001 6000 / 7932 3178 / +503 7753 0039"
+"2","ELIA","11","Sra. Fatima Vargas ","5","","","","+503 7112 4622"
+"2","ELIA","12","Sr. Federico Quintanilla","4","2","1","1","7290 0412"
+"2","ELIA","13","Sra. Fanny Meybelyn","4","2","1","1","7559 9401"
+"2","ELIA","15","Sra. Beatriz","3","","","","7216 6530 / 7065 8226 / 7757 9110"
+"2","ELIA","16","Sra. Esmeralda Emperatriz Vargas","7","","","","+503 7006 8309"
+"2","ELIA","17","Sr. Antonio Joya","2","","","","7914 2716 / 7741 2031"
+"2","ELIA","18","Sra. Melissa Guerrero","2","1","","1","+503 7809 5984 / +503 7860 4022"
+"2","ELIA","19","Sra. Cecilia Pineda","2","1","","1","6120 7829 / 7673 2344 / +503 7255 7055"
+"","","","NOMBRES","","","","","TELEFONO"
+"3","MARELIN","1","Luis Andrade","4","2","1","1","7952 2590 / +503 7746 4723 / 7754 7866"
+"3","MARELIN","2","Luisa Villatoro","3","2","1","1","7038 8511"
+"3","MARELIN","3","Hilda de Vargas ","4","2","2","","7019 3782"
+"3","MARELIN","4","Sonia Vigil","3","2","1","1","+503 7755 2439 / 7986 4606"
+"3","MARELIN","5","Walter Sánchez","3","1","1","","+503 7742 3066"
+"3","MARELIN","6","Luci Alcántara","2","","","","7742 1966"
+"3","MARELIN","7","Fátima Ángel","2","","","","7660 7269"
+"3","MARELIN","8","Patricia Muñoz","1","","","","+503 7748 7827 / +503 7817 9857"
+"3","MARELIN","9","Sara Platero","4","2","2","","+503 7061 8596"
+"3","MARELIN","10","Sra. Homadai Trejo","2","","","",""
+"3","MARELIN","12","Sr. Marchal","3","1","","1","76241194"
+"3","MARELIN","13","Noe Karen Ayala","3","2","","2","503 7350 2282"
+"3","MARELIN","14","Lic.Wenseslao Medrano","5","3","1","2","+503 7871 8136 / 7230 8509"
+"3","MARELIN","15","Atilio Vargas Memo","3","1","","1","+503 7245 0223 / +503 6685 1558"
+"3","MARELIN","16","Melissa Bernal","","","","","7190 1260 / +503 6154 8111"
+"3","MARELIN","17","Maricel Bernal","","","","","7160 9822"
+"3","MARELIN","18","Emérita Bernal","","","","",""
+"3","MARELIN","19","Beatriz Bernal","","","","","+503 7780 7784"
+"3","MARELIN:","20","Zuleyma Bernal","","","","","+503 7195 1150"
+"3","MARELIN:","21","Jorge","","","","",""
+"3","MARELIN","22","Carlos","","","","",""
+"","","","NOMBRES","","","","","TELEFONO"
+"4","NIÑA JESUS","1","REINA INTERIANO ","9","","","3","7442 5038"
+"4","NIÑA JESUS","2","CECILIA INTERIANO","2","1","1","","6120 7829 / 7673 2344 / +503 7255 7055"
+"4","NIÑA JESUS","3","CENAIDA","5","2","2","","7179 5308"
+"4","NIÑA JESUS","4","CRUZ","2","","","","7123 3921"
+"4","NIÑA JESUS","5","MILENA","4","2","1","1",""
+"4","NIÑA JESUS","6","ESTELITA","2","","","","+503 7458 3543"
+"4","NIÑA JESUS","7","VERALI","2","","","",""
+"4","NIÑA JESUS","8","Sra. Ester Sura","2","","","","+503 6148 0644"
+"4","NIÑA JESUS","9","Sr. Agustín","4","","","","+503 6984 7321 / 7563 5179"
+"4","NIÑA JESUS","10","Sra. Deisy Aviles","7","4","2","2","7746 2197 / 7018 3636"
+"","","","NOMBRES","","","","","TELEFONO"
+"5","MI MAMA","1","Lupita Coreas","1","","","","7645 9805"
+"5","MI MAMA","2","Diego Coreas","3","1","","1","+503 7596 4574"
+"5","MI MAMA","3","Silvia de Cubias","1","","","","7432 5272 / +503 7923 9228"
+"5","MI MAMA","4","Silvana Martinez","3","2","2","","7943 5759"
+"5","MI MAMA","5","Gerardo ","3","1","","1","6003 8613 / 7855 0368"
+"5","MI MAMA","6","Beatriz amiga de mi mama","3","","","","+503 7780 7784"
+"5","MI MAMA","7","Aura Quintanilla","2","","","","7849 7683"
+"5","MI MAMA","9","Sra. Lilian de Aparicio","2","","","","+1 (713) 517-5346"
+"5","MI MAMA","10","Catalina","3","","","","78897378"
+"5","MI MAMA","11","Blanca Ofelia","4","","","","+503 7195 2277"`;
 
 export function normalizeSearchText(text: string): string {
   return text
@@ -558,7 +555,10 @@ export function parseGuestsFromRows(
       id: `guest-${i}-${normalizeSearchText(name)
         .replace(/[^a-z0-9]+/g, '-')
         .slice(0, 20)}`,
-      group: (rawGroup || defaultGroup || 'OTROS').toUpperCase(),
+      group: (rawGroup || defaultGroup || 'OTROS')
+        .replace(/:+$/, '')
+        .trim()
+        .toUpperCase(),
       orderNumber,
       name,
       phone: formatPhoneDisplay(rawPhone),

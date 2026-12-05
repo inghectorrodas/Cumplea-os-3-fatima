@@ -32,6 +32,7 @@ import {
 import {
   checkAndRefreshPageCacheOnce,
   checkAndSyncGuestsFromFirestore,
+  clearLocalSyncRevision,
   FirestoreGuestDoc,
   sanitizeGuestId,
   subscribeToMetaRevisionChanges,
@@ -39,7 +40,7 @@ import {
 } from './lib/firebase';
 import { Guest } from './types/guest';
 
-const STORAGE_KEY = 'fatima_belen_3anos_guests_v2';
+const STORAGE_KEY = 'fatima_belen_3anos_guests_v3';
 const ADMIN_SESSION_KEY = 'fatima_belen_admin_unlocked';
 const ADMIN_PIN = '4760';
 
@@ -67,7 +68,10 @@ function mergeWithInitialConfirmations(stored: Guest[]): Guest[] {
 function loadGuestsFromStorage(): Guest[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_GUESTS;
+    if (!raw) {
+      clearLocalSyncRevision();
+      return INITIAL_GUESTS;
+    }
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
       return mergeWithInitialConfirmations(parsed);
@@ -75,6 +79,7 @@ function loadGuestsFromStorage(): Guest[] {
   } catch {
     // Fallback to initial guests
   }
+  clearLocalSyncRevision();
   return INITIAL_GUESTS;
 }
 
