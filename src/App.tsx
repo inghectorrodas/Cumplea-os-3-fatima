@@ -701,9 +701,15 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-center rounded-2xl border border-[#FCE878] bg-[#FFF8DC] p-4 text-center text-[#2B1B38]">
+                    <a
+                      href={EVENT_INFO.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Abrir ubicación del evento en Google Maps: Después de la cancha de fútbol de las Paolas"
+                      className="group flex flex-col items-center rounded-2xl border border-[#FCE878] bg-[#FFF8DC] p-4 text-center text-[#2B1B38] transition-colors hover:bg-[#FFF1BA] cursor-pointer"
+                    >
                       <MapPin
-                        className="h-5 w-5 text-[#946800]"
+                        className="h-5 w-5 text-[#946800] transition-transform group-hover:scale-110"
                         aria-hidden="true"
                       />
                       <div className="mt-3 text-xs font-semibold text-[#7A590C]">
@@ -712,7 +718,11 @@ export default function App() {
                       <div className="mt-0.5 text-sm font-bold">
                         Después de la cancha de fútbol de las Paolas
                       </div>
-                    </div>
+                      <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#946800] underline decoration-[#946800]/50 underline-offset-2">
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        Toca para abrir el mapa
+                      </span>
+                    </a>
                   </div>
 
                   <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

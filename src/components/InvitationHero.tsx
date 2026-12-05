@@ -359,8 +359,13 @@ export function InvitationHero({
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center gap-2 rounded-2xl bg-[#FFEFF6]/90 p-3.5 text-center sm:col-span-2">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D64086] text-white">
+                <a
+                  href={EVENT_INFO.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col items-center gap-2 rounded-2xl bg-[#FFEFF6]/90 p-3.5 text-center transition-colors hover:bg-[#FFE3F0] sm:col-span-2 cursor-pointer"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#D64086] text-white transition-transform group-hover:scale-105">
                     <MapPin className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
@@ -368,17 +373,12 @@ export function InvitationHero({
                     <dd className="mt-0.5 text-sm font-semibold text-[#2B1B38]">
                       {EVENT_INFO.locationDetail}
                     </dd>
-                    <a
-                      href={EVENT_INFO.mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg bg-white/90 px-3 py-1 text-xs font-semibold text-[#B4236B] ring-1 ring-[#F49AC1]/70 transition-colors hover:bg-white hover:text-[#8E1852]"
-                    >
+                    <span className="mt-2 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg bg-white/90 px-3 py-1 text-xs font-semibold text-[#B4236B] ring-1 ring-[#F49AC1]/70 transition-colors group-hover:bg-white group-hover:text-[#8E1852]">
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       Ver ubicación en Google Maps
-                    </a>
+                    </span>
                   </div>
-                </div>
+                </a>
               </dl>
             </div>
 
